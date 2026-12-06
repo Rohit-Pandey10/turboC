@@ -1,0 +1,18 @@
+node_modules/
+dist/
+.vercel/
+.DS_Store
+*.log
+
+# Generated at install/build time from node_modules/js-dos/dist
+public/vendor/js-dos/*
+!public/vendor/js-dos/.gitkeep
+
+# Optional local source folder for Turbo C++ 3.0 binaries (user-supplied)
+tc-source/*
+!tc-source/BIN/
+!tc-source/INCLUDE/
+!tc-source/LIB/
+!tc-source/BGI/
+tc-source/*/*
+!tc-source/*/.gitkeep

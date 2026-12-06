@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Turbo C Web — Real Borland Turbo C++ 3.0 in Browser</title>
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <header class="topbar" aria-label="Workspace controls">
+        <div class="topbar-brand">
+          <span id="status-dot" class="status-dot" aria-hidden="true"></span>
+          <span id="brand-label" class="brand-title">TURBO C++ 3.0</span>
+          <span class="brand-path">C:\WORK</span>
+        </div>
+
+        <div class="topbar-actions">
+          <input
+            id="upload-source-input"
+            type="file"
+            accept=".c,.cpp,.h,.hpp,.txt"
+            multiple
+            hidden
+          />
+          <button id="btn-upload" type="button" class="tb-btn" title="Upload .c/.cpp file into C:\WORK">
+            Upload
+          </button>
+          <button id="btn-download" type="button" class="tb-btn" title="Download file(s) from C:\WORK">
+            Download
+          </button>
+          <button id="btn-share" type="button" class="tb-btn" title="Copy a shareable URL for a file in C:\WORK">
+            Share
+          </button>
+          <button id="btn-sync" type="button" class="tb-btn" title="Save C:\WORK and reload IDE so newly uploaded files appear in F3 listings">
+            Sync IDE
+          </button>
+          <button id="btn-reset" type="button" class="tb-btn tb-btn-danger" title="Reset C:\WORK to original sample programs">
+            Reset
+          </button>
+          <span class="tb-sep" aria-hidden="true"></span>
+          <button id="btn-keys" type="button" class="tb-btn" aria-pressed="false" title="Toggle on-screen F-keys and modifier bar">
+            Keys
+          </button>
+          <button id="btn-fullscreen" type="button" class="tb-btn tb-btn-primary" title="Enter fullscreen (enables Keyboard Lock for Ctrl+W in Chromium)">
+            Fullscreen
+          </button>
+        </div>
+      </header>
+
+      <main class="stage-area">
+        <div id="crt-frame" class="crt-frame">
+          <div id="dos-stage" class="dos-stage" tabindex="0" aria-label="Turbo C++ DOS emulator display"></div>
+
+          <!-- Retro BIOS/Turbo C loading overlay -->
+          <section id="retro-loader" class="stage-overlay retro-loader" aria-live="polite">
+            <div class="retro-box">
+              <div class="retro-title-bar">BORLAND TURBO C++ WEB LOADER</div>
+              <div class="retro-body">
+                <p id="loader-message" class="retro-status">Initializing DOSBox WebAssembly...</p>
+                <p id="loader-detail" class="retro-detail">Preparing emulator runtime</p>
+                <div class="retro-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                  <div id="loader-progress-fill" class="retro-progress-fill" style="width: 10%"></div>
+                </div>
+                <p class="retro-hint">F9 Compile · Ctrl+F9 Run · Alt+F5 User Screen · Alt+X Exit</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- BYO / Missing bundle dropzone overlay -->
+          <section id="byo-screen" class="stage-overlay byo-screen" hidden>
+            <div class="byo-card">
+              <h1 id="byo-title" class="byo-title">Supply Turbo C++ 3.0 Binaries</h1>
+              <p id="byo-desc" class="byo-desc">
+                Drop your local Turbo C++ 3.0 <code>.zip</code> archive below to boot immediately.
+                Files stay inside your browser&rsquo;s IndexedDB and are never uploaded to any server.
+              </p>
+
+              <label id="byo-dropzone" class="byo-dropzone" for="byo-zip-input">
+                <input id="byo-zip-input" type="file" accept=".zip,.jsdos" hidden />
+                <span class="byo-drop-label">Drop Turbo C++ 3.0 .zip here, or click to browse</span>
+                <span class="byo-drop-sub">Expects BIN/TC.EXE, INCLUDE/, LIB/, and BGI/</span>
+              </label>
+
+              <div id="byo-cli-help" class="byo-cli-help">
+                <p>Or package locally before deploying:</p>
+                <pre><code># Drop TC files into tc-source/ (BIN/, INCLUDE/, LIB/, BGI/)
+npm run build:bundle</code></pre>
+              </div>
+              <p id="byo-error" class="byo-error" hidden></p>
+            </div>
+          </section>
+        </div>
+
+        <div id="shortcut-hint" class="shortcut-hint" hidden>
+          <span>
+            <strong>Shortcuts:</strong> F1–F10, Ctrl+F9 (Run), Alt+F5 (User Screen), Alt+F3 (Close) route to DOSBox.
+            Browser-reserved keys outside Fullscreen (<code>Ctrl+W</code>, <code>Ctrl+T</code>, <code>Ctrl+N</code>, <code>Alt+F4</code>, <code>Cmd+*</code>) cannot be intercepted; use <strong>Fullscreen</strong> or <strong>Keys</strong>.
+          </span>
+          <button id="btn-dismiss-hint" type="button" class="hint-dismiss" aria-label="Dismiss shortcut hint">Got it</button>
+        </div>
+
+        <div id="touch-bar" class="touch-bar" hidden aria-label="On-screen Turbo C keys"></div>
+      </main>
+
+      <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+      <!-- Modal dialog for Download / Share / Reset / BYO management -->
+      <div id="modal-backdrop" class="modal-backdrop" hidden>
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+          <div class="modal-header">
+            <h2 id="modal-title" class="modal-title">Workspace</h2>
+            <button id="modal-close" type="button" class="modal-close" aria-label="Close dialog">&times;</button>
+          </div>
+          <div id="modal-body" class="modal-body"></div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

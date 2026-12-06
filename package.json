@@ -1,0 +1,24 @@
+{
+  "name": "turbo-c-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Faithful Borland Turbo C++ 3.0 / Turbo C 2.01 IDE in the browser powered by js-dos v8",
+  "type": "module",
+  "scripts": {
+    "sync:emulators": "node scripts/sync-emulators.mjs",
+    "postinstall": "node scripts/sync-emulators.mjs",
+    "build:bundle": "node scripts/build-bundle.mjs",
+    "dev": "node scripts/sync-emulators.mjs && vite",
+    "build": "node scripts/sync-emulators.mjs && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "fflate": "^0.8.2",
+    "js-dos": "^8.5.4"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  }
+}
