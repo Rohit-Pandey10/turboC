@@ -12,8 +12,9 @@ Run the real **Borland Turbo C++ 1.01** DOS IDE directly in your browser using [
   - `GRAPHICS.C` — `graphics.h` BGI demo (`initgraph(&gd, &gm, "C:\\TC\\BGI")`)
   - `ERRORS.C` — Deliberate compile errors to demonstrate the Message window jump-to-line
   - `CPP_DEMO.CPP` — Borland C++ `class` + `<iostream.h>` demo
-- **IndexedDB Persistence:** Changes inside `C:\WORK` and saved IDE settings (`Options -> Save` writing `TCCONFIG.TC`) persist locally in IndexedDB via `js-dos` `ci.persist(true)` delta overlays. **Reset** clears the IndexedDB delta store and reloads cleanly.
-- **File Transfer & URL Share:** Upload `.c`/`.cpp`/`.h` files into `C:\WORK` (button or drag-and-drop), download individual files or `turboc-work.zip`, or share a compressed `#share=...` URL (capped at ~8 KB encoded hash; larger files prompt you to use Download instead).
+- **IndexedDB Persistence (`C:\WORK` Only):** Changes inside `C:\WORK` persist locally in IndexedDB via filtered `ci.persist(true)` deltas (`extractWorkOnlyDeltaZip` excludes `C:\TC\` and temporary `.SWP` files). Deleting or corrupting IDE files inside `C:\TC\` via the DOS shell automatically repairs on page reload or **Reset**. Quotas cap `C:\WORK` at **256 KB/file**, **100 files**, and **10 MB total**, warn above 80% storage quota, and degrade gracefully if IndexedDB is blocked or full.
+- **Runaway Program Guardrails:** **Stop / Restart** terminates the DOSBox Web Worker and reboots Turbo C++ cleanly while preserving saved `C:\WORK` files; tabs hidden or blurred for >10s auto-pause with a resume overlay; a 20s stall detector offers a Restart banner if frames/keys freeze. DOSBox runs with `memsize=16` MB (`DOSBOX_MEMSIZE_MB`) and `cycles=max limit 60000` (`DOSBOX_CYCLES`, cutting idle CPU polling by ~64% vs uncapped `cycles=max` while keeping compiles sub-second).
+- **Hardened Upload, Download, Audio & Share Links:** Upload allows only `.c`, `.cpp`, `.h`, and `.txt` (normalized to DOS 8.3 uppercase, prompting before overwriting). Archives are checked for zip-bombs and traversal paths. Shared `#share=` URLs validate JSON payloads (`8 KB` encoded / `64 KB` decoded max), choose non-colliding filenames (`SHARED1.C`), show a review warning banner, and **never** auto-compile or auto-run. Includes **Mute** (audio initializes after first user gesture) and a **Limits** summary modal.
 - **Touch / Mobile Key Bar:** Automatically shown on touch devices (and toggleable via **Keys**), with sticky `Ctrl`/`Alt` modifiers, `F1`–`F10`, arrows, `Esc`, `Tab`, `Enter`, and one-tap chords (`F9`, `Ctrl+F9`, `Alt+F5`, `Alt+F3`, `Alt+X`).
 - **Optional `BYO_TURBO_C` Fallback:** `BYO_TURBO_C` is `false` by default. If the bundle fails to load, visitors see a Retry button and optional manual `.zip` upload; you can also force BYO mode at build time with `VITE_BYO_TURBO_C=true`.
 
@@ -53,6 +54,29 @@ npx serve dist
 
 ### Cross-Origin Isolation (COOP / COEP)
 `js-dos@8.5.4`'s standard `wdosbox` backend runs single-threaded inside a Web Worker and does **not** require `SharedArrayBuffer`. Therefore, `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers are **not** required.
+
+### Content-Security-Policy & Security Headers
+[`vercel.json`](vercel.json), [`public/_headers`](public/_headers), and the Vite dev/preview server apply `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()`, and the following CSP:
+
+```
+default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'
+```
+
+Relaxations required specifically by `js-dos@8.5.4`:
+- `'wasm-unsafe-eval'`: WebAssembly (`wdosbox.wasm` / `wlibzip.wasm`) compilation.
+- `'unsafe-eval'`: `emulators.js` fetches `wdosbox.js` / `wlibzip.js` over XHR and evaluates them via `eval.call(window, ...)`.
+- `blob:` (in `script-src`, `worker-src`, `media-src`, `img-src`): DOSBox Web Worker, AudioWorklet (`URL.createObjectURL`), and canvas/audio blobs.
+- `'unsafe-inline'` (in `style-src`) and `data:` (in `img-src`): `js-dos` runtime element styles and inline icons.
+
+---
+
+## Verification
+
+```bash
+npm test            # Unit tests (bundle profiles, sanitization, zip limits, share decoding, C:\WORK deltas)
+npm run build       # Type check + Vite production build
+node tests/e2e-ide.mjs  # End-to-end Playwright run against `vite preview` with real Turbo C++ 1.01
+```
 
 ---
 

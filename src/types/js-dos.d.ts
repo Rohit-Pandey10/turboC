@@ -40,6 +40,12 @@ export interface CommandInterface {
   simulateKeyPress: (...keyCodes: number[]) => void;
   sendKeyEvent: (keyCode: number, pressed: boolean) => void;
   persist: (onlyChanges?: boolean) => Promise<Uint8Array | null>;
+  asyncifyStats: () => Promise<{
+    messageReceived: number;
+    sleepCount: number;
+    sleepTime: number;
+    cpuMetrics: { cpuUsed: number } | null;
+  }>;
   events: () => CommandInterfaceEvents;
   fsTree: () => Promise<FsNode>;
   fsReadFile: (file: string) => Promise<Uint8Array>;

@@ -17,6 +17,7 @@ export interface TcProfile {
 export interface DosboxOverrides {
   machine?: string;
   cycles?: string;
+  memsize?: number;
 }
 
 export declare const DEFAULT_DOSBOX_OPTIONS: Required<DosboxOverrides>;

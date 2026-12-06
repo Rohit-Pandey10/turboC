@@ -18,11 +18,11 @@
           <input
             id="upload-source-input"
             type="file"
-            accept=".c,.cpp,.h,.hpp,.txt"
+            accept=".c,.cpp,.h,.txt"
             multiple
             hidden
           />
-          <button id="btn-upload" type="button" class="tb-btn" title="Upload .c/.cpp file into C:\WORK">
+          <button id="btn-upload" type="button" class="tb-btn" title="Upload .c/.cpp/.h/.txt file into C:\WORK">
             Upload
           </button>
           <button id="btn-download" type="button" class="tb-btn" title="Download file(s) from C:\WORK">
@@ -34,10 +34,19 @@
           <button id="btn-sync" type="button" class="tb-btn" title="Save C:\WORK and reload IDE so newly uploaded files appear in F3 listings">
             Sync IDE
           </button>
+          <button id="btn-stop-restart" type="button" class="tb-btn tb-btn-warn" title="Terminate DOSBox worker and reboot the IDE">
+            Stop / Restart
+          </button>
           <button id="btn-reset" type="button" class="tb-btn tb-btn-danger" title="Reset C:\WORK to original sample programs">
             Reset
           </button>
           <span class="tb-sep" aria-hidden="true"></span>
+          <button id="btn-mute" type="button" class="tb-btn" aria-pressed="false" title="Mute / unmute PC speaker sound">
+            Mute
+          </button>
+          <button id="btn-limits" type="button" class="tb-btn" title="View browser sandbox, storage, and share limits">
+            Limits
+          </button>
           <button id="btn-keys" type="button" class="tb-btn" aria-pressed="false" title="Toggle on-screen F-keys and modifier bar">
             Keys
           </button>
@@ -47,9 +56,37 @@
         </div>
       </header>
 
+      <!-- Non-blocking guardrail banners -->
+      <div id="shared-banner" class="notice-banner notice-warn" role="status" hidden>
+        <span id="shared-banner-text">This code came from a shared link. Review it before running.</span>
+        <button id="btn-dismiss-shared" type="button" class="hint-dismiss">Dismiss</button>
+      </div>
+
+      <div id="stuck-banner" class="notice-banner notice-danger" role="alert" hidden>
+        <span>Emulator appears unresponsive (no frame or key response for 20s).</span>
+        <div class="notice-actions">
+          <button id="btn-stuck-restart" type="button" class="tb-btn tb-btn-warn">Restart IDE</button>
+          <button id="btn-dismiss-stuck" type="button" class="hint-dismiss">Dismiss</button>
+        </div>
+      </div>
+
+      <div id="persist-banner" class="notice-banner notice-warn" role="status" hidden>
+        <span id="persist-banner-text"></span>
+        <button id="btn-dismiss-persist" type="button" class="hint-dismiss">Dismiss</button>
+      </div>
+
       <main class="stage-area">
         <div id="crt-frame" class="crt-frame">
           <div id="dos-stage" class="dos-stage" tabindex="0" aria-label="Turbo C++ DOS emulator display"></div>
+
+          <!-- Subtle paused overlay when tab is inactive >10s -->
+          <div id="paused-overlay" class="stage-overlay paused-overlay" hidden>
+            <div class="paused-card">
+              <p class="paused-title">Paused</p>
+              <p class="paused-sub">Tab inactive for over 10 seconds to save CPU.</p>
+              <button id="btn-resume-pause" type="button" class="tb-btn tb-btn-primary">Resume</button>
+            </div>
+          </div>
 
           <!-- Retro BIOS/Turbo C loading overlay -->
           <section id="retro-loader" class="stage-overlay retro-loader" aria-live="polite">
@@ -70,10 +107,7 @@
           <section id="byo-screen" class="stage-overlay byo-screen" hidden>
             <div class="byo-card">
               <h1 id="byo-title" class="byo-title">Supply Turbo C++ Archive</h1>
-              <p id="byo-desc" class="byo-desc">
-                Drop your local Turbo C++ <code>.zip</code> archive below to boot immediately.
-                Files stay inside your browser&rsquo;s IndexedDB and are never uploaded to any server.
-              </p>
+              <p id="byo-desc" class="byo-desc"></p>
 
               <div id="bundle-retry-row" class="bundle-retry-row" hidden>
                 <button id="btn-retry-bundle" type="button" class="tb-btn tb-btn-primary">
@@ -114,7 +148,7 @@
 
       <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-      <!-- Modal dialog for Download / Share / Reset / BYO management -->
+      <!-- Modal dialog for Download / Share / Upload Overwrite / Stop / Reset / Limits -->
       <div id="modal-backdrop" class="modal-backdrop" hidden>
         <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
           <div class="modal-header">

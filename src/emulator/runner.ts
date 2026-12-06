@@ -8,8 +8,19 @@ import {
   workspaceDeltaKey,
 } from "../storage/idb";
 import { createBootOverlay, normalizeByoZipToJsdos } from "./bundle-builder";
-import { decodeShareHash, normalizeDosFilename, type SharedFilePayload } from "../features/share";
+import { decodeShareHash, type SharedFilePayload } from "../features/share";
 import { toDosCrlf } from "../../shared/bundle-normalize.mjs";
+import {
+  ALLOWED_UPLOAD_EXTS,
+  extractWorkOnlyDeltaZip,
+  pickNonCollidingDosName,
+  safeUnzip,
+  sanitizeDosFilename,
+  STORAGE_WARN_RATIO,
+  validateWorkAddition,
+  WorkspaceQuotaError,
+  ZIP_LIMITS_BYO,
+} from "../../shared/security-limits.mjs";
 import type { CommandInterface, DosProps, FsNode } from "../types/js-dos";
 
 export type BootPhase =
@@ -26,12 +37,25 @@ export interface RunnerStatus {
   percent?: number;
 }
 
+export interface RunnerCallbacks {
+  onStatus: (status: RunnerStatus) => void;
+  onFullscreenChange?: (isFullscreen: boolean) => void;
+  onAutoPauseChange?: (paused: boolean) => void;
+  onStuckChange?: (stuck: boolean) => void;
+  onPersistenceNotice?: (notice: string | null) => void;
+  onSharedFileLoaded?: (dosName: string) => void;
+  onShareWarning?: (warning: string) => void;
+}
+
 export interface WorkFileEntry {
   name: string;
   path: string;
   size: number;
   isSource: boolean;
 }
+
+export const AUTO_PAUSE_DELAY_MS = 10_000;
+export const STUCK_TIMEOUT_MS = 20_000;
 
 const SOURCE_EXTS = new Set([".C", ".CPP", ".H", ".HPP", ".TXT"]);
 const ASSET_SUFFIX = `?v=${typeof __JSDOS_ASSET_TAG__ !== "undefined" ? __JSDOS_ASSET_TAG__ : "dev"}`;
@@ -41,13 +65,50 @@ const JSDOS_JS_PATH = `/vendor/js-dos/js-dos.js${ASSET_SUFFIX}`;
 const EMULATORS_PREFIX = "/vendor/js-dos/emulators/";
 
 let jsDosLoadPromise: Promise<void> | null = null;
+const spawnedWorkers = new Set<Worker>();
+let workerHookInstalled = false;
+
+function installWorkerTracker(): void {
+  if (workerHookInstalled || typeof window.Worker === "undefined") return;
+  workerHookInstalled = true;
+  const OriginalWorker = window.Worker;
+
+  const TrackedWorker = function (
+    this: Worker,
+    scriptURL: string | URL,
+    options?: WorkerOptions
+  ): Worker {
+    const worker = new OriginalWorker(scriptURL, options);
+    spawnedWorkers.add(worker);
+    const origTerminate = worker.terminate.bind(worker);
+    worker.terminate = () => {
+      spawnedWorkers.delete(worker);
+      origTerminate();
+    };
+    return worker;
+  } as unknown as typeof Worker;
+
+  TrackedWorker.prototype = OriginalWorker.prototype;
+  window.Worker = TrackedWorker;
+}
+
+function terminateAllTrackedWorkers(): void {
+  for (const w of Array.from(spawnedWorkers)) {
+    try {
+      w.terminate();
+    } catch {
+      // Ignore already-closed workers
+    }
+    spawnedWorkers.delete(w);
+  }
+}
 
 function loadJsDosRuntime(): Promise<void> {
   if (window.Dos) return Promise.resolve();
   if (jsDosLoadPromise) return jsDosLoadPromise;
 
   jsDosLoadPromise = new Promise((resolve, reject) => {
-    if (!document.querySelector(`link[data-jsdos-css]`)) {
+    if (!document.querySelector("link[data-jsdos-css]")) {
       const link = document.createElement("link");
       link.rel = "stylesheet";
       link.href = JSDOS_CSS_PATH;
@@ -110,44 +171,175 @@ async function fetchBundleWithProgress(
     offset += part.byteLength;
   }
 
-  // Vite dev server returns index.html (200 OK) when a public file is absent.
   return isZipHeader(combined) ? combined : null;
+}
+
+function collectExistingWorkNames(
+  baseBundle: Uint8Array,
+  workDelta: Uint8Array | null
+): Set<string> {
+  const names = new Set<string>();
+  for (const archive of [baseBundle, workDelta]) {
+    if (!archive) continue;
+    try {
+      const entries = safeUnzip(archive, ZIP_LIMITS_BYO);
+      for (const entryPath of Object.keys(entries)) {
+        const norm = entryPath.replace(/\\/g, "/");
+        if (/^work\//i.test(norm) && !norm.endsWith("/")) {
+          const leaf = norm.slice(5).split("/").pop();
+          if (leaf) names.add(leaf.toUpperCase());
+        }
+      }
+    } catch {
+      // Ignore malformed delta during name collection; handled separately
+    }
+  }
+  return names;
 }
 
 export class TurboCRunner {
   private stageEl: HTMLElement;
-  private onStatus: (status: RunnerStatus) => void;
-  private onFullscreenChange?: (isFullscreen: boolean) => void;
+  private cb: RunnerCallbacks;
 
   private dosProps: DosProps | null = null;
   private ci: CommandInterface | null = null;
   private baseBundle: Uint8Array | null = null;
+
   private autosaveTimer: number | null = null;
+  private watchdogTimer: number | null = null;
+  private idlePauseTimer: number | null = null;
   private saveInFlight: Promise<boolean> | null = null;
+
+  private pausedByModal = false;
+  private pausedByIdle = false;
+  private isMuted = false;
+  private hasUserGesture = false;
+
+  private lastFrameAt = 0;
+  private lastPingOkAt = 0;
+  private pendingInputAt: number | null = null;
+  private pingInFlight = false;
+  private stuckBannerShown = false;
   private isDisposed = false;
 
-  constructor(
-    stageEl: HTMLElement,
-    onStatus: (status: RunnerStatus) => void,
-    onFullscreenChange?: (isFullscreen: boolean) => void
-  ) {
+  constructor(stageEl: HTMLElement, callbacks: RunnerCallbacks) {
     this.stageEl = stageEl;
-    this.onStatus = onStatus;
-    this.onFullscreenChange = onFullscreenChange;
+    this.cb = callbacks;
+    installWorkerTracker();
 
     window.addEventListener("pagehide", this.handleUnloadSave);
-    document.addEventListener("visibilitychange", this.handleVisibilitySave);
+    document.addEventListener("visibilitychange", this.handleVisibilityChange);
+    window.addEventListener("blur", this.handleWindowBlur);
+    window.addEventListener("focus", this.handleWindowFocus);
+    document.addEventListener("pointerdown", this.handleFirstGesture, { capture: true, once: true });
+    document.addEventListener("keydown", this.handleFirstGesture, { capture: true, once: true });
   }
+
+  private handleFirstGesture = (): void => {
+    this.hasUserGesture = true;
+    this.applyAudioState();
+  };
 
   private handleUnloadSave = (): void => {
     void this.saveWorkspace();
   };
 
-  private handleVisibilitySave = (): void => {
+  private handleVisibilityChange = (): void => {
     if (document.visibilityState === "hidden") {
       void this.saveWorkspace();
+      this.scheduleIdlePause();
+    } else {
+      this.cancelIdlePauseAndResume();
     }
   };
+
+  private handleWindowBlur = (): void => {
+    this.scheduleIdlePause();
+  };
+
+  private handleWindowFocus = (): void => {
+    if (document.visibilityState === "visible") {
+      this.cancelIdlePauseAndResume();
+    }
+  };
+
+  private scheduleIdlePause(): void {
+    if (!this.isRunning() || this.pausedByIdle || this.idlePauseTimer !== null) return;
+    this.idlePauseTimer = window.setTimeout(() => {
+      this.idlePauseTimer = null;
+      if (!this.isRunning()) return;
+      if (document.visibilityState === "hidden" || !document.hasFocus()) {
+        this.pausedByIdle = true;
+        this.syncPausedState();
+        this.cb.onAutoPauseChange?.(true);
+      }
+    }, AUTO_PAUSE_DELAY_MS);
+  }
+
+  private cancelIdlePauseAndResume(): void {
+    if (this.idlePauseTimer !== null) {
+      window.clearTimeout(this.idlePauseTimer);
+      this.idlePauseTimer = null;
+    }
+    if (this.pausedByIdle) {
+      this.pausedByIdle = false;
+      this.syncPausedState();
+      this.cb.onAutoPauseChange?.(false);
+    }
+  }
+
+  resumeFromAutoPause(): void {
+    this.cancelIdlePauseAndResume();
+  }
+
+  setModalPaused(paused: boolean): void {
+    this.pausedByModal = paused;
+    this.syncPausedState();
+  }
+
+  private isEffectivePaused(): boolean {
+    return this.pausedByModal || this.pausedByIdle;
+  }
+
+  private syncPausedState(): void {
+    if (!this.dosProps) return;
+    const paused = this.isEffectivePaused();
+    this.dosProps.setPaused(paused);
+    if (this.ci) {
+      if (paused) {
+        this.ci.pause();
+      } else {
+        this.ci.resume();
+        this.resetWatchdogClock();
+      }
+    }
+  }
+
+  setMuted(muted: boolean): void {
+    this.isMuted = muted;
+    this.applyAudioState();
+  }
+
+  getMuted(): boolean {
+    return this.isMuted;
+  }
+
+  private applyAudioState(): void {
+    if (!this.dosProps) return;
+    const allowSound = this.hasUserGesture && !this.isMuted;
+    this.dosProps.setVolume(allowSound ? 1 : 0);
+    if (this.ci) {
+      if (allowSound) this.ci.unmute();
+      else this.ci.mute();
+    }
+  }
+
+  noteUserInput(): void {
+    if (!this.isRunning() || this.isEffectivePaused()) return;
+    if (this.pendingInputAt === null) {
+      this.pendingInputAt = Date.now();
+    }
+  }
 
   getCommandInterface(): CommandInterface | null {
     return this.ci;
@@ -157,18 +349,13 @@ export class TurboCRunner {
     return this.ci !== null;
   }
 
-  setPaused(paused: boolean): void {
-    if (!this.dosProps) return;
-    this.dosProps.setPaused(paused);
-  }
-
   setFullscreen(fullscreen: boolean): void {
     if (!this.dosProps) return;
     this.dosProps.setFullScreen(fullscreen);
   }
 
   async boot(): Promise<void> {
-    this.onStatus({
+    this.cb.onStatus({
       phase: "loading",
       message: `Loading ${ACTIVE_PROFILE.label} runtime...`,
       percent: 10,
@@ -177,7 +364,7 @@ export class TurboCRunner {
     try {
       await loadJsDosRuntime();
     } catch (err) {
-      this.onStatus({
+      this.cb.onStatus({
         phase: "error",
         message: "Failed to load js-dos v8 engine",
         detail: err instanceof Error ? err.message : String(err),
@@ -186,11 +373,17 @@ export class TurboCRunner {
     }
 
     let bundleBytes: Uint8Array | null = null;
-    const storedByo = await idbGetBytes(byoBundleKey(TC_VERSION));
+    let storedByo: Uint8Array | null = null;
+    try {
+      storedByo = await idbGetBytes(byoBundleKey(TC_VERSION));
+    } catch (err) {
+      console.warn("[idb] Read error:", err);
+      this.cb.onPersistenceNotice?.("Browser storage unavailable — changes won't be saved.");
+    }
 
     if (BYO_TURBO_C) {
       if (!storedByo) {
-        this.onStatus({
+        this.cb.onStatus({
           phase: "byo-required",
           message: `Upload your ${ACTIVE_PROFILE.label} .zip archive`,
           detail: "Stored locally in IndexedDB inside your browser — never sent to any server.",
@@ -199,7 +392,7 @@ export class TurboCRunner {
       }
       bundleBytes = storedByo;
     } else {
-      this.onStatus({
+      this.cb.onStatus({
         phase: "loading",
         message: `Fetching ${ACTIVE_PROFILE.bundleFile}...`,
         percent: 25,
@@ -211,7 +404,7 @@ export class TurboCRunner {
           (pct, loaded, total) => {
             const mbLoaded = (loaded / (1024 * 1024)).toFixed(2);
             const mbTotal = total > 0 ? ` / ${(total / (1024 * 1024)).toFixed(2)} MB` : " MB";
-            this.onStatus({
+            this.cb.onStatus({
               phase: "loading",
               message: `Downloading ${ACTIVE_PROFILE.label}...`,
               detail: `${mbLoaded}${mbTotal}`,
@@ -229,11 +422,10 @@ export class TurboCRunner {
       }
 
       if (!bundleBytes) {
-        this.onStatus({
+        this.cb.onStatus({
           phase: "missing-bundle",
           message: `Failed to load ${ACTIVE_PROFILE.label} bundle`,
-          detail:
-            `Could not download or verify ${ACTIVE_PROFILE.bundleUrl}. Check your connection and retry, or load a local .zip archive below.`,
+          detail: `Could not fetch or verify ${ACTIVE_PROFILE.bundleUrl}.`,
         });
         return;
       }
@@ -243,7 +435,7 @@ export class TurboCRunner {
   }
 
   async installByoZipAndBoot(file: File): Promise<void> {
-    this.onStatus({
+    this.cb.onStatus({
       phase: "loading",
       message: `Preparing ${file.name}...`,
       detail: "Validating TC.EXE layout and packaging C:\\WORK samples...",
@@ -252,7 +444,13 @@ export class TurboCRunner {
 
     const rawBytes = new Uint8Array(await file.arrayBuffer());
     const normalizedBundle = normalizeByoZipToJsdos(rawBytes);
-    await idbPutBytes(byoBundleKey(TC_VERSION), normalizedBundle);
+
+    try {
+      await idbPutBytes(byoBundleKey(TC_VERSION), normalizedBundle);
+    } catch (err) {
+      console.warn("[idb] Unable to store BYO bundle:", err);
+      this.cb.onPersistenceNotice?.("Browser storage unavailable — uploaded archive won't persist across reloads.");
+    }
 
     if (!window.Dos) {
       await loadJsDosRuntime();
@@ -260,46 +458,58 @@ export class TurboCRunner {
     await this.launchBundle(normalizedBundle);
   }
 
-  async clearByoBundleAndReload(): Promise<void> {
-    await this.stopEmulator();
-    await idbDeleteKey(byoBundleKey(TC_VERSION));
-    await idbDeleteKey(workspaceDeltaKey(TC_VERSION));
-    await this.boot();
-  }
-
-  async hasStoredByoBundle(): Promise<boolean> {
-    return (await idbGetBytes(byoBundleKey(TC_VERSION))) !== null;
-  }
-
   private async launchBundle(baseBundle: Uint8Array): Promise<void> {
-    await this.stopEmulator();
+    await this.stopEmulator(true);
     // Keep an un-transferred copy because emulators.js detaches ArrayBuffers via Worker postMessage.
     this.baseBundle = baseBundle.slice();
+    this.pausedByIdle = false;
+    this.pausedByModal = false;
+    this.cb.onAutoPauseChange?.(false);
+    this.setStuckState(false);
 
-    let sharedFile: SharedFilePayload | null = null;
+    // Load and strictly filter persisted delta to C:\WORK entries only.
+    let workOnlyDelta: Uint8Array | null = null;
+    try {
+      const rawSaved = await idbGetBytes(workspaceDeltaKey(TC_VERSION));
+      if (rawSaved && isZipHeader(rawSaved)) {
+        const filtered = extractWorkOnlyDeltaZip(rawSaved);
+        workOnlyDelta = filtered.deltaZip;
+      }
+    } catch (err) {
+      console.warn("[persist] Failed to load C:\\WORK delta:", err);
+      this.cb.onPersistenceNotice?.("Saved workspace could not be loaded — starting clean.");
+    }
+
+    // Parse optional #share=... payload safely without auto-compiling/running or overwriting.
+    let sharedToBoot: SharedFilePayload | null = null;
     if (window.location.hash.startsWith("#share=")) {
       try {
-        sharedFile = await decodeShareHash(window.location.hash);
+        const decoded = await decodeShareHash(window.location.hash);
+        if (decoded) {
+          const existingNames = collectExistingWorkNames(this.baseBundle, workOnlyDelta);
+          const safeName = pickNonCollidingDosName(decoded.name, existingNames);
+          sharedToBoot = { name: safeName, content: decoded.content };
+        }
       } catch (err) {
-        console.warn("[share] Failed to decode share link:", err);
+        const msg = err instanceof Error ? err.message : "Invalid share link.";
+        this.cb.onShareWarning?.(`Ignored invalid share link: ${msg}`);
       }
     }
 
-    const savedDelta = await idbGetBytes(workspaceDeltaKey(TC_VERSION));
-    const overlay = createBootOverlay(sharedFile);
-    const effectiveConf = buildActiveDosboxConf(sharedFile?.name ?? null);
+    const overlay = createBootOverlay(sharedToBoot);
+    const effectiveConf = buildActiveDosboxConf(sharedToBoot?.name ?? null);
 
     const initFs: Uint8Array[] = [this.baseBundle.slice()];
-    if (savedDelta && isZipHeader(savedDelta)) {
-      initFs.push(savedDelta.slice());
+    if (workOnlyDelta) {
+      initFs.push(workOnlyDelta.slice());
     }
     initFs.push(overlay);
 
-    this.onStatus({
+    this.cb.onStatus({
       phase: "loading",
       message: "Booting DOSBox WebAssembly...",
-      detail: sharedFile
-        ? `Opening shared file C:\\WORK\\${sharedFile.name}`
+      detail: sharedToBoot
+        ? `Opening shared file C:\\WORK\\${sharedToBoot.name} (review only)`
         : `Launching ${ACTIVE_PROFILE.exePath} in C:\\${ACTIVE_PROFILE.workDir}`,
       percent: 82,
     });
@@ -309,6 +519,8 @@ export class TurboCRunner {
     if (!dosFn) {
       throw new Error("js-dos runtime unavailable");
     }
+
+    const activeShareName = sharedToBoot?.name ?? null;
 
     this.dosProps = dosFn(this.stageEl, {
       pathPrefix: EMULATORS_PREFIX,
@@ -326,28 +538,102 @@ export class TurboCRunner {
       autoStart: true,
       noCloud: true,
       mouseCapture: false,
+      volume: this.hasUserGesture && !this.isMuted ? 1 : 0,
       onEvent: (event, arg) => {
         if (this.isDisposed) return;
         if (event === "ci-ready" && arg && typeof arg === "object") {
           this.ci = arg;
+          this.applyAudioState();
+          this.attachWatchdogListeners(arg);
           this.startAutosaveLoop();
-          this.onStatus({
+          this.startWatchdogLoop();
+          void this.checkStorageEstimate();
+          this.cb.onStatus({
             phase: "running",
             message: `${ACTIVE_PROFILE.label} ready`,
             percent: 100,
           });
+          if (activeShareName) {
+            this.cb.onSharedFileLoaded?.(activeShareName);
+          }
         } else if (event === "fullscreen-change" && typeof arg === "boolean") {
-          this.onFullscreenChange?.(arg);
+          this.cb.onFullscreenChange?.(arg);
         }
       },
     });
+  }
+
+  private attachWatchdogListeners(ci: CommandInterface): void {
+    this.resetWatchdogClock();
+    ci.events().onFrame(() => {
+      this.lastFrameAt = Date.now();
+      this.pendingInputAt = null;
+      if (this.stuckBannerShown) {
+        this.setStuckState(false);
+      }
+    });
+  }
+
+  private resetWatchdogClock(): void {
+    const now = Date.now();
+    this.lastFrameAt = now;
+    this.lastPingOkAt = now;
+    this.pendingInputAt = null;
+  }
+
+  private setStuckState(stuck: boolean): void {
+    if (this.stuckBannerShown === stuck) return;
+    this.stuckBannerShown = stuck;
+    this.cb.onStuckChange?.(stuck);
+  }
+
+  private startWatchdogLoop(): void {
+    this.stopWatchdogLoop();
+    this.watchdogTimer = window.setInterval(() => {
+      if (!this.ci || this.isEffectivePaused() || document.visibilityState !== "visible") {
+        return;
+      }
+
+      const now = Date.now();
+      if (!this.pingInFlight) {
+        this.pingInFlight = true;
+        this.ci
+          .asyncifyStats()
+          .then(() => {
+            this.lastPingOkAt = Date.now();
+          })
+          .catch(() => {
+            // Worker error handled via timeout below
+          })
+          .finally(() => {
+            this.pingInFlight = false;
+          });
+      }
+
+      const workerTimedOut = now - this.lastPingOkAt >= STUCK_TIMEOUT_MS;
+      const frameTimedOut = now - this.lastFrameAt >= STUCK_TIMEOUT_MS;
+      const keyTimedOut =
+        this.pendingInputAt !== null && now - this.pendingInputAt >= STUCK_TIMEOUT_MS;
+
+      if (workerTimedOut || frameTimedOut || keyTimedOut) {
+        this.setStuckState(true);
+      }
+    }, 2500);
+  }
+
+  private stopWatchdogLoop(): void {
+    if (this.watchdogTimer !== null) {
+      window.clearInterval(this.watchdogTimer);
+      this.watchdogTimer = null;
+    }
+    this.pingInFlight = false;
   }
 
   private startAutosaveLoop(): void {
     this.stopAutosaveLoop();
     this.autosaveTimer = window.setInterval(() => {
       void this.saveWorkspace();
-    }, 10000);
+    }, 10_000);
   }
 
   private stopAutosaveLoop(): void {
@@ -357,20 +643,53 @@ export class TurboCRunner {
     }
   }
 
+  private async checkStorageEstimate(): Promise<void> {
+    if (!navigator.storage?.estimate) return;
+    try {
+      const { usage, quota } = await navigator.storage.estimate();
+      if (typeof usage === "number" && typeof quota === "number" && quota > 0) {
+        const ratio = usage / quota;
+        if (ratio >= STORAGE_WARN_RATIO) {
+          this.cb.onPersistenceNotice?.(
+            `Browser storage is ${Math.round(ratio * 100)}% full — download your files to avoid save failures.`
+          );
+        }
+      }
+    } catch {
+      // Ignore storage estimate errors
+    }
+  }
+
+  /**
+   * Saves ONLY modified/created files inside C:\WORK to IndexedDB.
+   * Enforces 100-file / 10 MB limits and degrades gracefully on storage failure.
+   */
   async saveWorkspace(): Promise<boolean> {
     if (!this.ci) return false;
     if (this.saveInFlight) return this.saveInFlight;
 
     this.saveInFlight = (async () => {
       try {
-        const delta = await this.ci?.persist(true);
-        if (delta && delta.byteLength > 0) {
-          await idbPutBytes(workspaceDeltaKey(TC_VERSION), delta);
-          return true;
+        const rawDelta = await this.ci?.persist(true);
+        if (!rawDelta || rawDelta.byteLength === 0) return false;
+
+        const { deltaZip } = extractWorkOnlyDeltaZip(rawDelta);
+        if (!deltaZip) {
+          await idbDeleteKey(workspaceDeltaKey(TC_VERSION)).catch(() => {});
+          return false;
         }
-        return false;
+
+        await idbPutBytes(workspaceDeltaKey(TC_VERSION), deltaZip);
+        this.cb.onPersistenceNotice?.(null);
+        void this.checkStorageEstimate();
+        return true;
       } catch (err) {
-        console.warn("[persist] Failed to save workspace delta:", err);
+        const msg =
+          err instanceof WorkspaceQuotaError
+            ? `${err.message} Changes won't be saved.`
+            : "Storage unavailable or quota exceeded — changes won't be saved.";
+        console.warn("[persist]", err);
+        this.cb.onPersistenceNotice?.(msg);
         return false;
       } finally {
         this.saveInFlight = null;
@@ -390,6 +709,7 @@ export class TurboCRunner {
     for (const node of workNode.nodes) {
       if (node.nodes !== null) continue;
       if (node.name.startsWith(".")) continue;
+      if (/^tc[0-9a-f]+\.swp$/i.test(node.name)) continue;
       const upper = node.name.toUpperCase();
       const dotIdx = upper.lastIndexOf(".");
       const ext = dotIdx >= 0 ? upper.slice(dotIdx) : "";
@@ -413,13 +733,49 @@ export class TurboCRunner {
     return this.ci.fsReadFile(entryPath);
   }
 
+  async checkUploadCandidate(
+    rawFilename: string,
+    byteLength: number
+  ): Promise<{
+    dosName: string;
+    renamed: boolean;
+    needsOverwriteConfirm: boolean;
+    suggestedAlternative: string;
+  }> {
+    const { dosName, renamed } = sanitizeDosFilename(rawFilename, ALLOWED_UPLOAD_EXTS);
+    const existing = await this.listWorkFiles();
+    const { needsOverwriteConfirm } = validateWorkAddition(
+      existing,
+      dosName,
+      byteLength,
+      false
+    );
+    const suggestedAlternative = pickNonCollidingDosName(
+      dosName,
+      existing.map((f) => f.name)
+    );
+    return { dosName, renamed, needsOverwriteConfirm, suggestedAlternative };
+  }
+
   async writeWorkFile(
     rawFilename: string,
-    contents: Uint8Array
+    contents: Uint8Array,
+    allowOverwrite = false
   ): Promise<{ dosName: string; renamed: boolean }> {
     if (!this.ci) throw new Error("Emulator is not running yet.");
 
-    const { dosName, renamed } = normalizeDosFilename(rawFilename);
+    const { dosName, renamed } = sanitizeDosFilename(rawFilename, ALLOWED_UPLOAD_EXTS);
+    const existing = await this.listWorkFiles();
+    const { needsOverwriteConfirm } = validateWorkAddition(
+      existing,
+      dosName,
+      contents.byteLength,
+      allowOverwrite
+    );
+    if (needsOverwriteConfirm) {
+      throw new Error(`File "${dosName}" already exists in C:\\WORK.`);
+    }
+
     const tree = await this.ci.fsTree();
     const workNode = findChildNode(tree, ACTIVE_PROFILE.workDir);
     const workDirName = workNode?.name ?? ACTIVE_PROFILE.workDir;
@@ -434,10 +790,24 @@ export class TurboCRunner {
     return { dosName, renamed };
   }
 
+  /**
+   * Hard-stops the emulator worker (with a short bounded wait for saving C:\WORK)
+   * and reboots Turbo C++ 1.01 cleanly, restoring fresh C:\TC binaries.
+   */
+  async stopAndRestart(): Promise<void> {
+    if (!this.baseBundle) return;
+    if (this.ci) {
+      await Promise.race([
+        this.saveWorkspace().catch(() => false),
+        new Promise<boolean>((resolve) => window.setTimeout(() => resolve(false), 800)),
+      ]);
+    }
+    await this.launchBundle(this.baseBundle);
+  }
+
   async reloadIdeWithWorkspace(): Promise<void> {
     if (!this.baseBundle) return;
     await this.saveWorkspace();
-    // Clear #share hash if we are manually reloading so normal workspace boots.
     if (window.location.hash.startsWith("#share=")) {
       history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
     }
@@ -446,31 +816,53 @@ export class TurboCRunner {
 
   async resetWorkspace(): Promise<void> {
     if (!this.baseBundle) return;
-    await idbDeleteKey(workspaceDeltaKey(TC_VERSION));
+    await idbDeleteKey(workspaceDeltaKey(TC_VERSION)).catch(() => {});
+    this.cb.onPersistenceNotice?.(null);
     if (window.location.hash.startsWith("#share=")) {
       history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
     }
     await this.launchBundle(this.baseBundle);
   }
 
-  private async stopEmulator(): Promise<void> {
+  private async stopEmulator(forceTerminate = false): Promise<void> {
     this.stopAutosaveLoop();
+    this.stopWatchdogLoop();
+    if (this.idlePauseTimer !== null) {
+      window.clearTimeout(this.idlePauseTimer);
+      this.idlePauseTimer = null;
+    }
     this.ci = null;
+
     if (this.dosProps) {
       try {
-        await this.dosProps.stop();
+        if (forceTerminate) {
+          await Promise.race([
+            this.dosProps.stop(),
+            new Promise<void>((resolve) => window.setTimeout(resolve, 1000)),
+          ]);
+        } else {
+          await this.dosProps.stop();
+        }
       } catch (err) {
         console.warn("[runner] Stop warning:", err);
       }
       this.dosProps = null;
+    }
+
+    if (forceTerminate) {
+      terminateAllTrackedWorkers();
     }
   }
 
   async dispose(): Promise<void> {
     this.isDisposed = true;
     window.removeEventListener("pagehide", this.handleUnloadSave);
-    document.removeEventListener("visibilitychange", this.handleVisibilitySave);
-    await this.stopEmulator();
+    document.removeEventListener("visibilitychange", this.handleVisibilityChange);
+    window.removeEventListener("blur", this.handleWindowBlur);
+    window.removeEventListener("focus", this.handleWindowFocus);
+    document.removeEventListener("pointerdown", this.handleFirstGesture, true);
+    document.removeEventListener("keydown", this.handleFirstGesture, true);
+    await this.stopEmulator(true);
   }
 }
 

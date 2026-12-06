@@ -1,4 +1,9 @@
 import { zipSync } from "fflate";
+import {
+  MAX_WORK_FILES,
+  MAX_WORK_TOTAL_BYTES,
+  WorkspaceQuotaError,
+} from "../../shared/security-limits.mjs";
 import type { WorkFileEntry, TurboCRunner } from "../emulator/runner";
 
 export function triggerBrowserDownload(filename: string, bytes: Uint8Array): void {
@@ -29,10 +34,19 @@ export async function downloadAllSourceFilesZip(
   const sources = entries.filter((e) => e.isSource);
   const targetList = sources.length > 0 ? sources : entries;
   if (targetList.length === 0) return 0;
+  if (targetList.length > MAX_WORK_FILES) {
+    throw new WorkspaceQuotaError(`Cannot archive more than ${MAX_WORK_FILES} files.`);
+  }
 
   const files: Record<string, Uint8Array> = {};
+  let totalBytes = 0;
   for (const entry of targetList) {
-    files[entry.name] = await runner.readWorkFile(entry.path);
+    const bytes = await runner.readWorkFile(entry.path);
+    totalBytes += bytes.byteLength;
+    if (totalBytes > MAX_WORK_TOTAL_BYTES) {
+      throw new WorkspaceQuotaError("Archive exceeds 10 MB workspace download cap.");
+    }
+    files[entry.name] = bytes;
   }
   const archive = zipSync(files, { level: 6 });
   triggerBrowserDownload("turboc-work.zip", archive);

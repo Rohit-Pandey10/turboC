@@ -4,8 +4,9 @@
  *
  * Shared between Node (scripts/build-bundle.mjs) and the browser BYO loader.
  */
-import { zipSync, unzipSync, strToU8 } from "fflate";
+import { zipSync, strToU8 } from "fflate";
 import { TC_PROFILES, generateDosboxConf } from "./tc-profiles.mjs";
+import { safeUnzip, ZIP_LIMITS_BYO } from "./security-limits.mjs";
 
 const CRLF_EXTS = new Set([".c", ".cpp", ".h", ".hpp", ".cfg", ".txt", ".bat"]);
 
@@ -167,7 +168,7 @@ export function buildJsdosFromFiles(fileMap, sampleMap, profileId = "tcpp101") {
  * Wraps an arbitrary raw Turbo C++ 3.0 .zip buffer into a valid .jsdos bundle.
  */
 export function convertRawZipToJsdos(zipBytes, sampleMap, profileId = "tcpp101") {
-  const entries = unzipSync(zipBytes);
+  const entries = safeUnzip(zipBytes, ZIP_LIMITS_BYO);
   return buildJsdosFromFiles(entries, sampleMap, profileId);
 }
 

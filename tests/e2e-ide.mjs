@@ -27,6 +27,15 @@ fs.writeFileSync(
 const bigFilePath = path.join(tmpDir, "big_unshareable.c");
 fs.writeFileSync(bigFilePath, `/* ${randomBytes(9000).toString("base64")} */\n`);
 
+const disallowedUploadPath = path.join(tmpDir, "evil.exe");
+fs.writeFileSync(disallowedUploadPath, "MZ_FAKE_EXE");
+
+const runawayLoopPath = path.join(tmpDir, "loop.c");
+fs.writeFileSync(
+  runawayLoopPath,
+  "int main(void) { while (1) {} return 0; }\n"
+);
+
 const useServe = process.env.E2E_USE_SERVE === "1";
 const serverArgs = useServe
   ? ["--yes", "serve", "dist", "-l", "4185"]
@@ -62,6 +71,41 @@ async function typeDosFilename(page, filename) {
   }
 }
 
+async function typeDosCommand(page, cmd) {
+  for (const ch of cmd) {
+    if (ch >= "a" && ch <= "z") {
+      await page.keyboard.press(`Key${ch.toUpperCase()}`);
+    } else if (ch >= "A" && ch <= "Z") {
+      await page.keyboard.down("Shift");
+      await page.keyboard.press(`Key${ch}`);
+      await page.keyboard.up("Shift");
+    } else if (ch >= "0" && ch <= "9") {
+      await page.keyboard.press(`Digit${ch}`);
+    } else if (ch === " ") {
+      await page.keyboard.press("Space");
+    } else if (ch === ".") {
+      await page.keyboard.press("Period");
+    } else if (ch === "\\") {
+      await page.keyboard.press("Backslash");
+    } else if (ch === ":") {
+      await page.keyboard.down("Shift");
+      await page.keyboard.press("Semicolon");
+      await page.keyboard.up("Shift");
+    } else if (ch === ">") {
+      await page.keyboard.down("Shift");
+      await page.keyboard.press("Period");
+      await page.keyboard.up("Shift");
+    } else if (ch === "_") {
+      await page.keyboard.down("Shift");
+      await page.keyboard.press("Minus");
+      await page.keyboard.up("Shift");
+    } else if (ch === "-") {
+      await page.keyboard.press("Minus");
+    }
+    await page.waitForTimeout(25);
+  }
+}
+
 async function openFileInIde(page, filename) {
   await page.keyboard.press("F3");
   await page.waitForTimeout(350);
@@ -73,6 +117,31 @@ async function openFileInIde(page, filename) {
 const pageErrors = [];
 const consoleErrors = [];
 const failedRequests = [];
+const cspViolations = [];
+const externalRequests = [];
+
+function attachSecurityObservers(targetPage) {
+  targetPage.on("pageerror", (err) => pageErrors.push(String(err)));
+  targetPage.on("console", (msg) => {
+    if (msg.type() === "error") consoleErrors.push(msg.text());
+    if (msg.text().startsWith("CSP_VIOLATION:")) {
+      cspViolations.push(msg.text());
+    }
+  });
+  targetPage.on("requestfailed", (req) =>
+    failedRequests.push(`${req.url()} (${req.failure()?.errorText})`)
+  );
+  targetPage.on("request", (req) => {
+    const url = req.url();
+    if (
+      !url.startsWith("http://127.0.0.1:4185/") &&
+      !url.startsWith("blob:") &&
+      !url.startsWith("data:")
+    ) {
+      externalRequests.push(url);
+    }
+  });
+}
 
 const browser = await chromium.launch({ headless: true });
 
@@ -81,15 +150,13 @@ try {
     viewport: { width: 1280, height: 860 },
     acceptDownloads: true,
   });
-  const page = await context.newPage();
-
-  page.on("pageerror", (err) => pageErrors.push(String(err)));
-  page.on("console", (msg) => {
-    if (msg.type() === "error") consoleErrors.push(msg.text());
+  await context.addInitScript(() => {
+    window.addEventListener("securitypolicyviolation", (e) => {
+      console.error(`CSP_VIOLATION:${e.violatedDirective}:${e.blockedURI}`);
+    });
   });
-  page.on("requestfailed", (req) =>
-    failedRequests.push(`${req.url()} (${req.failure()?.errorText})`)
-  );
+  const page = await context.newPage();
+  attachSecurityObservers(page);
 
   // 1. Boot directly into Turbo C++ 1.01 IDE
   await page.goto("http://127.0.0.1:4185", { waitUntil: "networkidle" });
@@ -281,19 +348,66 @@ try {
   assert.ok(!filesAfterReset.includes("PERSIST_.C"), "Expected PERSIST_.C removed after Reset");
   await page.click("#modal-close");
 
-  // Open #share= link in new tab -> verify PERSIST_.C restored and opened in TC.EXE
+  // Open #share= link in new tab -> verify PERSIST_.C restored, banner shown, never auto-compiled
   const sharePage = await context.newPage();
-  sharePage.on("pageerror", (err) => pageErrors.push(String(err)));
+  attachSecurityObservers(sharePage);
   await sharePage.goto(shareUrl, { waitUntil: "networkidle" });
   await sharePage.waitForSelector("#status-dot.ready", { timeout: 30000 });
   await sharePage.waitForTimeout(2000);
+  await sharePage.waitForSelector("#shared-banner:not([hidden])");
+  const sharedBannerMsg = await sharePage.locator("#shared-banner-text").textContent();
+  assert.match(sharedBannerMsg ?? "", /Review it before running/i);
+
   await sharePage.click("#btn-download");
   await sharePage.waitForSelector("#modal-backdrop:not([hidden])");
   const filesAfterShare = await sharePage.locator("#modal-body .file-name").allTextContents();
   assert.ok(filesAfterShare.includes("PERSIST_.C"), `Expected PERSIST_.C from share link: ${filesAfterShare}`);
+  assert.ok(!filesAfterShare.includes("PERSIST_.EXE"), "Share link must NEVER auto-compile or auto-run");
+  await sharePage.click("#modal-close");
+
+  // Re-opening same share link when PERSIST_.C exists picks non-colliding PERSIST1.C
+  await sharePage.reload({ waitUntil: "networkidle" });
+  await sharePage.waitForSelector("#status-dot.ready", { timeout: 30000 });
+  await sharePage.waitForTimeout(1800);
+  await sharePage.click("#btn-download");
+  await sharePage.waitForSelector("#modal-backdrop:not([hidden])");
+  const filesAfterSecondShare = await sharePage.locator("#modal-body .file-name").allTextContents();
+  assert.ok(
+    filesAfterSecondShare.includes("PERSIST1.C"),
+    `Expected non-colliding PERSIST1.C on colliding share: ${filesAfterSecondShare}`
+  );
   await sharePage.click("#modal-close");
   await sharePage.close();
-  console.log("7. Share, >8 KB warning, Reset, and #share= new-tab preload verified.");
+  console.log("7. Share, >8 KB warning, Reset, #shared-banner, no auto-run, and collision guard verified.");
+
+  // Limits modal, Mute toggle, Upload disallowed extension rejection + overwrite prompt
+  await page.click("#btn-limits");
+  await page.waitForSelector("#modal-backdrop:not([hidden])");
+  const limitsText = await page.locator("#modal-body").textContent();
+  assert.match(limitsText ?? "", /256 KB.*100 files.*10 MB/i);
+  await page.click("#modal-close");
+
+  await page.click("#btn-mute");
+  assert.equal(await page.getAttribute("#btn-mute", "aria-pressed"), "true");
+  assert.equal(await page.locator("#btn-mute").textContent(), "Unmute");
+  await page.click("#btn-mute");
+  assert.equal(await page.getAttribute("#btn-mute", "aria-pressed"), "false");
+
+  await page.setInputFiles("#upload-source-input", disallowedUploadPath);
+  await page.waitForSelector("#toast:not([hidden])");
+  const rejectToast = await page.locator("#toast").textContent();
+  assert.match(rejectToast ?? "", /\.EXE.*not allowed/i);
+
+  // Overwrite prompt when uploading an existing filename (HELLO.C sample or PERSIST_.C)
+  await page.setInputFiles("#upload-source-input", uploadFilePath);
+  await page.waitForSelector("#toast:not([hidden])");
+  await page.setInputFiles("#upload-source-input", uploadFilePath);
+  await page.waitForSelector("#modal-backdrop:not([hidden])");
+  const renameBtn = page.locator("#modal-body button", { hasText: "Save as" });
+  assert.equal(await renameBtn.count(), 1);
+  await renameBtn.click();
+  await page.waitForSelector("#toast:not([hidden])");
+  console.log("8. Limits modal, Mute toggle, disallowed upload & overwrite prompt verified.");
 
   // Touch key bar chords
   await page.click("#btn-keys");
@@ -303,12 +417,85 @@ try {
   await page.locator("#touch-bar button", { hasText: "Alt+F5 Screen" }).click();
   await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, "07-touch-keys.png") });
-  console.log("8. Touch key bar chords verified.");
+  await page.click("#btn-keys");
 
+  // Runaway while(1); program -> Stop / Restart recovery
+  await page.setInputFiles("#upload-source-input", runawayLoopPath);
+  await page.waitForTimeout(300);
+  await page.click("#btn-sync");
+  await page.waitForSelector("#status-dot.ready", { timeout: 30000 });
+  await page.waitForTimeout(1800);
+
+  await openFileInIde(page, "LOOP.C");
+  await page.keyboard.down("Control");
+  await page.keyboard.press("F9");
+  await page.keyboard.up("Control");
+  await page.waitForTimeout(1800);
+
+  await page.click("#btn-stop-restart");
+  await page.waitForSelector("#modal-backdrop:not([hidden])");
+  await page.locator("#modal-body button", { hasText: "Stop & Restart" }).click();
+  await page.waitForSelector("#status-dot.ready", { timeout: 30000 });
+  await page.waitForTimeout(1800);
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, "08-stop-restart-loop.png") });
+  console.log("9. Runaway while(1); + Stop / Restart recovery verified.");
+
+  // Deleting a TC/ file via DOS shell is repaired cleanly on reload while C:\WORK persists
+  await page.keyboard.down("Alt");
+  await page.keyboard.press("KeyF");
+  await page.keyboard.up("Alt");
+  await page.waitForTimeout(350);
+  await page.keyboard.press("KeyD");
+  await page.waitForTimeout(800);
+
+  await typeDosCommand(page, "del c:\\tc\\bin\\tcc.exe");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(450);
+  await typeDosCommand(page, "if not exist c:\\tc\\bin\\tcc.exe echo deleted>c:\\work\\delcheck.txt");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(450);
+  await typeDosCommand(page, "exit");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(700);
+
+  await page.click("#btn-download");
+  await page.waitForSelector("#modal-backdrop:not([hidden])");
+  const filesBeforeReload = await page.locator("#modal-body .file-name").allTextContents();
+  assert.ok(filesBeforeReload.includes("DELCHECK.TXT"), `Expected DELCHECK.TXT confirming TCC.EXE deletion: ${filesBeforeReload}`);
+  await page.click("#modal-close");
+
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForSelector("#status-dot.ready", { timeout: 30000 });
+  await page.waitForTimeout(1800);
+
+  await page.keyboard.down("Alt");
+  await page.keyboard.press("KeyF");
+  await page.keyboard.up("Alt");
+  await page.waitForTimeout(350);
+  await page.keyboard.press("KeyD");
+  await page.waitForTimeout(800);
+
+  await typeDosCommand(page, "if exist c:\\tc\\bin\\tcc.exe echo restored>c:\\work\\rstcheck.txt");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(450);
+  await typeDosCommand(page, "exit");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(700);
+
+  await page.click("#btn-download");
+  await page.waitForSelector("#modal-backdrop:not([hidden])");
+  const filesAfterTcHeal = await page.locator("#modal-body .file-name").allTextContents();
+  assert.ok(filesAfterTcHeal.includes("DELCHECK.TXT"), `Expected C:\\WORK DELCHECK.TXT to persist: ${filesAfterTcHeal}`);
+  assert.ok(filesAfterTcHeal.includes("RSTCHECK.TXT"), `Expected C:\\TC\\BIN\\TCC.EXE to heal on reload: ${filesAfterTcHeal}`);
+  await page.click("#modal-close");
+  console.log("10. C:\\WORK-only persistence & C:\\TC self-heal on reload verified:", filesAfterTcHeal);
+
+  assert.deepEqual(cspViolations, [], `CSP violations: ${cspViolations}`);
+  assert.deepEqual(externalRequests, [], `External requests: ${externalRequests}`);
   assert.deepEqual(pageErrors, [], `Page errors: ${pageErrors}`);
   assert.deepEqual(failedRequests, [], `Failed requests: ${failedRequests}`);
   assert.deepEqual(consoleErrors, [], `Console errors: ${consoleErrors}`);
-  console.log("ALL REAL TURBO C++ 1.01 IDE E2E TESTS PASSED!");
+  console.log("ALL REAL TURBO C++ 1.01 IDE + GUARDRAIL E2E TESTS PASSED!");
 } finally {
   await browser.close();
   server.kill("SIGTERM");
