@@ -6,7 +6,18 @@
 
 const SHARE_PREFIX = "#share=";
 const MAX_DECODED_BYTES = 256 * 1024;
+export const MAX_SHARE_HASH_BYTES = 8 * 1024;
 const ALLOWED_EXTS = new Set(["C", "CPP", "H", "HPP", "TXT"]);
+
+export class SharePayloadTooLargeError extends Error {
+  constructor(hashBytes: number) {
+    super(
+      `Encoded share link is ${(hashBytes / 1024).toFixed(1)} KB, exceeding the 8 KB URL hash limit. ` +
+        `Use Download instead to export this file.`
+    );
+    this.name = "SharePayloadTooLargeError";
+  }
+}
 
 export interface SharedFilePayload {
   name: string;
@@ -92,15 +103,23 @@ export async function encodeSharePayload(
   const { dosName } = normalizeDosFilename(name);
   const jsonBytes = new TextEncoder().encode(JSON.stringify({ n: dosName, c: content }));
 
+  let payload: string;
   if (typeof CompressionStream !== "undefined") {
     const compressed = await transformStreamBytes(
       jsonBytes,
       new CompressionStream("deflate-raw")
     );
-    return `z.${bytesToBase64Url(compressed)}`;
+    payload = `z.${bytesToBase64Url(compressed)}`;
+  } else {
+    payload = `u.${bytesToBase64Url(jsonBytes)}`;
   }
 
-  return `u.${bytesToBase64Url(jsonBytes)}`;
+  const hashByteLength = new TextEncoder().encode(`${SHARE_PREFIX}${payload}`).byteLength;
+  if (hashByteLength > MAX_SHARE_HASH_BYTES) {
+    throw new SharePayloadTooLargeError(hashByteLength);
+  }
+
+  return payload;
 }
 
 export async function decodeShareHash(

@@ -5,13 +5,13 @@
 
 ## Key Files
 - `src/config.ts` — Single `TC_VERSION` (`"tcpp30" | "tc201"`) and `BYO_TURBO_C` constants.
-- `shared/tc-profiles.mjs` (+ `.d.mts`) — Shared profile paths (`C:\TC\BIN\TC.EXE`, `C:\TC\BGI`, `C:\WORK`) and `generateDosboxConf()` (`autolock=false`, `svga_s3`, `cycles=max limit 30000`).
+- `shared/tc-profiles.mjs` (+ `.d.mts`) — Shared profile paths (`C:\TC\BIN\TC.EXE`, `C:\TC\BGI`, `C:\WORK`) and `generateDosboxConf()` (`autolock=false`, `vgaonly`, `cycles=max`).
 - `shared/bundle-normalize.mjs` (+ `.d.mts`) — `fflate`-based Turbo C tree/zip detector (`detectTcRoot`), CRLF normalization (`toDosCrlf`), `buildJsdosFromFiles()`, `convertRawZipToJsdos()`, `buildOverlayZip()`.
-- `src/dosbox-conf.ts` — Browser helper calling `generateDosboxConf(TC_VERSION, openFile)`.
+- `src/dosbox-conf.ts` — Browser helper with easy-to-tweak `DOSBOX_MACHINE` (`"vgaonly"`) and `DOSBOX_CYCLES` (`"max"`).
 - `src/storage/idb.ts` — IndexedDB store (`turbo-c-web-v1` / `blobs`) for `workspace_delta:<profile>` and `byo_bundle:<profile>`.
 - `src/emulator/bundle-builder.ts` — Embeds `samples/*` via `?raw`, normalizes BYO zips, builds boot overlays.
 - `src/emulator/runner.ts` — `TurboCRunner`: lazy-loads `/vendor/js-dos/*`, streams `.jsdos` download progress, layers `[baseBundle, savedDelta, bootOverlay]`, handles `ci.persist(true)` autosave, `fsTree`/`fsReadFile`/`fsWriteFile`, and workspace reset/sync.
-- `src/features/share.ts` — `normalizeDosFilename` (DOS 8.3), deflate-raw + base64url `#share=` encode/decode.
+- `src/features/share.ts` — `normalizeDosFilename` (DOS 8.3), deflate-raw + base64url `#share=` encode/decode with 8 KB (`MAX_SHARE_HASH_BYTES`) limit enforcement.
 - `src/features/file-transfer.ts` — Browser single-file and `.zip` workspace downloads.
 - `src/features/touch-keys.ts` — `TouchKeyBar` with sticky `Ctrl`/`Alt` modifiers, `F1`–`F10`, arrows, and quick chords using js-dos GLFW key codes (`290..299`, `340..342`, etc.).
 - `src/main.ts` & `src/style.css` — Dark neutral shell, 4:3 pixelated CRT stage, retro loader, BYO dropzone, toolbar, modals, capture-phase keyboard guard.

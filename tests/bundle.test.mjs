@@ -13,10 +13,11 @@ import {
 } from "../shared/bundle-normalize.mjs";
 import { generateDosboxConf, TC_PROFILES } from "../shared/tc-profiles.mjs";
 
-test("generateDosboxConf outputs Turbo C++ 3.0 autoexec and absolute mouse settings", () => {
+test("generateDosboxConf outputs Turbo C++ 3.0 autoexec, vgaonly, max cycles, and absolute mouse settings", () => {
   const conf = generateDosboxConf("tcpp30");
   assert.match(conf, /autolock=false/);
-  assert.match(conf, /machine=svga_s3/);
+  assert.match(conf, /machine=vgaonly/);
+  assert.match(conf, /cycles=max\b/);
   assert.match(conf, /set PATH=C:\\TC\\BIN;%PATH%/);
   assert.match(conf, /cd \\WORK/);
   assert.match(conf, /C:\\TC\\BIN\\TC\.EXE\s*$/);

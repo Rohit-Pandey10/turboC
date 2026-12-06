@@ -32,14 +32,25 @@ export const TC_PROFILES = {
   },
 };
 
+export const DEFAULT_DOSBOX_OPTIONS = {
+  machine: "vgaonly",
+  cycles: "max",
+};
+
 /**
  * Generates a dosbox.conf tuned for Turbo C IDE fidelity:
  * - autolock=false enables seamless absolute mouse tracking for IDE menus/windows
- * - svga_s3 + 16MB + XMS/EMS/UMB supports Turbo C++ 3.0 overlays & VGA BGI
+ * - vgaonly + 16MB + XMS/EMS/UMB + cycles=max matches Turbo C++ 3.0 & BGI expectations
  * - autoexec mounts C:, sets PATH, enters C:\WORK, and boots TC.EXE
  */
-export function generateDosboxConf(profileId, openFile = null) {
+export function generateDosboxConf(
+  profileId,
+  openFile = null,
+  overrides = DEFAULT_DOSBOX_OPTIONS
+) {
   const profile = TC_PROFILES[profileId] || TC_PROFILES.tcpp30;
+  const machine = overrides?.machine || DEFAULT_DOSBOX_OPTIONS.machine;
+  const cycles = overrides?.cycles || DEFAULT_DOSBOX_OPTIONS.cycles;
   const launchCmd = openFile
     ? `${profile.exePath} ${openFile}`
     : profile.exePath;
@@ -54,13 +65,13 @@ export function generateDosboxConf(profileId, openFile = null) {
     "vsync=false",
     "",
     "[dosbox]",
-    "machine=svga_s3",
+    `machine=${machine}`,
     "memsize=16",
     "",
     "[cpu]",
     "core=auto",
     "cputype=auto",
-    "cycles=max limit 30000",
+    `cycles=${cycles}`,
     "",
     "[render]",
     "frameskip=0",

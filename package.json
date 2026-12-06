@@ -7,9 +7,11 @@
   "scripts": {
     "sync:emulators": "node scripts/sync-emulators.mjs",
     "postinstall": "node scripts/sync-emulators.mjs",
+    "predev": "node scripts/sync-emulators.mjs",
+    "prebuild": "node scripts/sync-emulators.mjs",
     "build:bundle": "node scripts/build-bundle.mjs",
-    "dev": "node scripts/sync-emulators.mjs && vite",
-    "build": "node scripts/sync-emulators.mjs && tsc --noEmit && vite build",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "node --test tests/*.test.mjs"
   },

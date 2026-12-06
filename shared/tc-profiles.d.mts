@@ -14,9 +14,16 @@ export interface TcProfile {
   workDir: string;
 }
 
+export interface DosboxOverrides {
+  machine?: string;
+  cycles?: string;
+}
+
+export declare const DEFAULT_DOSBOX_OPTIONS: Required<DosboxOverrides>;
 export declare const TC_PROFILES: Record<TcVersion, TcProfile>;
 
 export declare function generateDosboxConf(
   profileId: TcVersion,
-  openFile?: string | null
+  openFile?: string | null,
+  overrides?: DosboxOverrides
 ): string;

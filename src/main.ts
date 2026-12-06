@@ -374,6 +374,10 @@ btnShare.addEventListener("click", async () => {
         "Pick a file from C:\\WORK to encode into a self-contained #share= URL (remember to press F2 in Turbo C first to save unsaved editor edits).";
       body.appendChild(intro);
 
+      const warningBox = document.createElement("p");
+      warningBox.className = "share-warning";
+      warningBox.hidden = true;
+
       const urlBox = document.createElement("input");
       urlBox.type = "text";
       urlBox.readOnly = true;
@@ -402,17 +406,25 @@ btnShare.addEventListener("click", async () => {
         shareBtn.className = "tb-btn tb-btn-primary";
         shareBtn.textContent = "Copy Link";
         shareBtn.addEventListener("click", async () => {
-          const bytes = await runner.readWorkFile(entry.path);
-          const content = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
-          const shareUrl = await buildShareUrl(entry.name, content);
-          urlBox.value = shareUrl;
-          urlBox.hidden = false;
-          urlBox.select();
+          warningBox.hidden = true;
           try {
-            await navigator.clipboard.writeText(shareUrl);
-            showToast(`Copied share link for ${entry.name}`);
-          } catch {
-            showToast(`Share link generated for ${entry.name}`);
+            const bytes = await runner.readWorkFile(entry.path);
+            const content = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+            const shareUrl = await buildShareUrl(entry.name, content);
+            urlBox.value = shareUrl;
+            urlBox.hidden = false;
+            urlBox.select();
+            try {
+              await navigator.clipboard.writeText(shareUrl);
+              showToast(`Copied share link for ${entry.name}`);
+            } catch {
+              showToast(`Share link generated for ${entry.name}`);
+            }
+          } catch (err) {
+            urlBox.hidden = true;
+            warningBox.textContent =
+              err instanceof Error ? err.message : "Failed to generate share link.";
+            warningBox.hidden = false;
           }
         });
 
@@ -420,7 +432,7 @@ btnShare.addEventListener("click", async () => {
         list.appendChild(row);
       }
 
-      body.append(list, urlBox);
+      body.append(list, warningBox, urlBox);
     });
   } catch (err) {
     showToast(err instanceof Error ? err.message : "Failed to prepare share link");
