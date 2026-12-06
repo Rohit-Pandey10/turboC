@@ -24,7 +24,7 @@ function readActiveVersionFromConfig() {
   const configPath = path.join(rootDir, "src", "config.ts");
   const raw = fs.readFileSync(configPath, "utf8");
   const match = raw.match(/export const TC_VERSION[^=]*=\s*"([^"]+)"/);
-  return match ? match[1] : "tcpp30";
+  return match ? match[1] : "tcpp101";
 }
 
 function parseArgs(argv) {
@@ -39,9 +39,12 @@ function parseArgs(argv) {
   return opts;
 }
 
+const SKIP_SOURCE_ENTRIES = new Set(["downloads", "SOURCES.txt"]);
+
 function walkDir(dir, baseDir = dir, acc = {}) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.name.startsWith(".")) continue;
+    if (dir === baseDir && SKIP_SOURCE_ENTRIES.has(entry.name)) continue;
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       walkDir(fullPath, baseDir, acc);
@@ -72,7 +75,7 @@ const profileId = args.version || readActiveVersionFromConfig();
 const profile = TC_PROFILES[profileId];
 
 if (!profile) {
-  console.error(`Unknown TC_VERSION "${profileId}". Expected "tcpp30" or "tc201".`);
+  console.error(`Unknown TC_VERSION "${profileId}". Expected "tcpp101", "tcpp30", or "tc201".`);
   process.exit(1);
 }
 

@@ -12,7 +12,7 @@ int main(void) {
     gotoxy(22, 4);
     cprintf("+------------------------------------+");
     gotoxy(22, 5);
-    cprintf("|   TURBO C++ 3.0 CONIO.H DEMO       |");
+    cprintf("|   TURBO C++ 1.01 CONIO.H DEMO      |");
     gotoxy(22, 6);
     cprintf("+------------------------------------+");
 

@@ -9,14 +9,9 @@ public/vendor/js-dos/*
 !public/vendor/js-dos/.gitkeep
 public/emulators/
 
-# Uncomment if BYO_TURBO_C=true is the public default so built bundles stay local:
-# public/tc/*.jsdos
+# Do not commit Borland binaries or built .jsdos bundles
+tc-source/
+public/tc/*.jsdos
 
-# Optional local source folder for Turbo C++ 3.0 binaries (user-supplied)
-tc-source/*
-!tc-source/BIN/
-!tc-source/INCLUDE/
-!tc-source/LIB/
-!tc-source/BGI/
-tc-source/*/*
-!tc-source/*/.gitkeep
+# E2E screenshot artifacts (keep folder clean unless explicitly needed)
+tests/screenshots/

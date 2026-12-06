@@ -13,8 +13,8 @@ import {
 } from "../shared/bundle-normalize.mjs";
 import { generateDosboxConf, TC_PROFILES } from "../shared/tc-profiles.mjs";
 
-test("generateDosboxConf outputs Turbo C++ 3.0 autoexec, vgaonly, max cycles, and absolute mouse settings", () => {
-  const conf = generateDosboxConf("tcpp30");
+test("generateDosboxConf outputs Turbo C++ 1.01 autoexec, vgaonly, max cycles, and absolute mouse settings", () => {
+  const conf = generateDosboxConf("tcpp101");
   assert.match(conf, /autolock=false/);
   assert.match(conf, /machine=vgaonly/);
   assert.match(conf, /cycles=max\b/);
@@ -22,8 +22,11 @@ test("generateDosboxConf outputs Turbo C++ 3.0 autoexec, vgaonly, max cycles, an
   assert.match(conf, /cd \\WORK/);
   assert.match(conf, /C:\\TC\\BIN\\TC\.EXE\s*$/);
 
-  const shareConf = generateDosboxConf("tcpp30", "SHARED.CPP");
+  const shareConf = generateDosboxConf("tcpp101", "SHARED.CPP");
   assert.match(shareConf, /C:\\TC\\BIN\\TC\.EXE SHARED\.CPP\s*$/);
+
+  const tc201Conf = generateDosboxConf("tc201");
+  assert.match(tc201Conf, /C:\\TC\\TC\.EXE\s*$/);
 });
 
 test("detectTcRoot handles TC/BIN, TURBOC3/BIN, root BIN, and TC 2.01 layouts", () => {
@@ -58,7 +61,7 @@ test("convertRawZipToJsdos normalizes directory prefix, BGI path, CRLF samples, 
     "GRAPHICS.C": 'initgraph(&gd, &gm, "C:\\\\TC\\\\BGI");\n',
   };
 
-  const outBytes = convertRawZipToJsdos(inputZip, samples, "tcpp30");
+  const outBytes = convertRawZipToJsdos(inputZip, samples, "tcpp101");
   const outEntries = unzipSync(outBytes);
 
   assert.ok(outEntries["TC/BIN/TC.EXE"]);
@@ -75,15 +78,15 @@ test("convertRawZipToJsdos normalizes directory prefix, BGI path, CRLF samples, 
   assert.match(cfgText, /-LC:\\TC\\LIB/);
 });
 
-test("buildJsdosFromFiles rejects TC 2.01 layout when TC++ 3.0 profile is active", () => {
+test("buildJsdosFromFiles rejects TC 2.01 layout when TC++ 1.01 profile is active", () => {
   assert.throws(
     () =>
       buildJsdosFromFiles(
         { "TC/TC.EXE": strToU8("MZ") },
         { "HELLO.C": "int main(){return 0;}" },
-        "tcpp30"
+        "tcpp101"
       ),
-    /Turbo C\+\+ 3\.0 layout/
+    /Turbo C\+\+ 1\.01 layout/
   );
 });
 
@@ -98,7 +101,7 @@ test("scripts/build-bundle.mjs builds a valid .jsdos bundle from a temp director
     fs.writeFileSync(path.join(srcDir, "BIN", "TC.EXE"), "MZ");
     fs.writeFileSync(path.join(srcDir, "BGI", "EGAVGA.BGI"), "BGI");
 
-    const outFile = path.join(tmpDir, TC_PROFILES.tcpp30.bundleFile);
+    const outFile = path.join(tmpDir, TC_PROFILES.tcpp101.bundleFile);
     execFileSync(
       process.execPath,
       ["scripts/build-bundle.mjs", "--src", srcDir, "--out", outFile],

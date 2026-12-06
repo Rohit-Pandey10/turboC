@@ -1,22 +1,20 @@
 Place your built .jsdos bundle in this directory:
 
-  - Turbo C++ 3.0 (default): public/tc/turbo-cpp.jsdos
+  - Turbo C++ 1.01 (default): public/tc/turbo-cpp-101.jsdos
+  - Turbo C++ 3.0 (if TC_VERSION="tcpp30"): public/tc/turbo-cpp.jsdos
   - Turbo C 2.01 (if TC_VERSION="tc201"): public/tc/turbo-c-201.jsdos
 
 How to build it:
-1. Drop your user-supplied Turbo C++ 3.0 files into ../../tc-source/:
+1. Unpack Borland Antique Software Turbo C++ 1.01 (tcpp101.zip) using INSTALL.EXE,
+   and place BIN/, INCLUDE/, LIB/, BGI/ into ../../tc-source/:
      tc-source/
-       BIN/      (TC.EXE, TCC.EXE, TLINK.EXE, etc.)
-       INCLUDE/  (STDIO.H, CONIO.H, GRAPHICS.H, IOSTREAM.H, etc.)
-       LIB/      (CS.LIB, GRAPHICS.LIB, EMU.LIB, etc.)
-       BGI/      (EGAVGA.BGI, CGA.BGI, *.CHR, etc.)
+       BIN/      (TC.EXE, TCC.EXE, TLINK.EXE, TCHELP.TCH, TCCONFIG.TC, TURBOC.CFG, ...)
+       INCLUDE/  (STDIO.H, CONIO.H, GRAPHICS.H, IOSTREAM.H, ...)
+       LIB/      (CS.LIB, GRAPHICS.LIB, EMU.LIB, ...)
+       BGI/      (EGAVGA.BGI, CGA.BGI, *.CHR, ...)
 
 2. Run:
      npm run build:bundle
 
-   Or point directly to an existing local folder or zip:
-     npm run build:bundle -- --src /path/to/TC
-     npm run build:bundle -- --zip /path/to/turboc3.zip
-
 Alternatively, set BYO_TURBO_C = true in src/config.ts (or VITE_BYO_TURBO_C=true)
-to let each visitor upload their own Turbo C++ 3.0 .zip directly in the browser.
+to let each visitor upload their own Turbo C .zip directly in the browser.

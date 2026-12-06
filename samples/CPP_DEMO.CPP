@@ -1,7 +1,7 @@
 #include <iostream.h>
 #include <conio.h>
 
-/* C++ (pre-ISO Borland iostream.h) class demo for Turbo C++ 3.0.
+/* C++ (Borland AT&T 2.0 iostream.h) class demo for Turbo C++ 1.01.
    Press F9 to compile and Ctrl+F9 to run. */
 class Counter {
 private:

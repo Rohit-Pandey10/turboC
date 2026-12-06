@@ -4,6 +4,19 @@
  */
 
 export const TC_PROFILES = {
+  tcpp101: {
+    id: "tcpp101",
+    label: "Turbo C++ 1.01",
+    bundleFile: "turbo-cpp-101.jsdos",
+    bundleUrl: "/tc/turbo-cpp-101.jsdos",
+    tcRoot: "TC",
+    binDir: "C:\\TC\\BIN",
+    exePath: "C:\\TC\\BIN\\TC.EXE",
+    includeDir: "C:\\TC\\INCLUDE",
+    libDir: "C:\\TC\\LIB",
+    bgiDir: "C:\\TC\\BGI",
+    workDir: "WORK",
+  },
   tcpp30: {
     id: "tcpp30",
     label: "Turbo C++ 3.0",
@@ -40,7 +53,7 @@ export const DEFAULT_DOSBOX_OPTIONS = {
 /**
  * Generates a dosbox.conf tuned for Turbo C IDE fidelity:
  * - autolock=false enables seamless absolute mouse tracking for IDE menus/windows
- * - vgaonly + 16MB + XMS/EMS/UMB + cycles=max matches Turbo C++ 3.0 & BGI expectations
+ * - vgaonly + 16MB + XMS/EMS/UMB + cycles=max matches Turbo C++ 1.01/3.0 & BGI
  * - autoexec mounts C:, sets PATH, enters C:\WORK, and boots TC.EXE
  */
 export function generateDosboxConf(
@@ -48,7 +61,7 @@ export function generateDosboxConf(
   openFile = null,
   overrides = DEFAULT_DOSBOX_OPTIONS
 ) {
-  const profile = TC_PROFILES[profileId] || TC_PROFILES.tcpp30;
+  const profile = TC_PROFILES[profileId] || TC_PROFILES.tcpp101;
   const machine = overrides?.machine || DEFAULT_DOSBOX_OPTIONS.machine;
   const cycles = overrides?.cycles || DEFAULT_DOSBOX_OPTIONS.cycles;
   const launchCmd = openFile

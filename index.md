@@ -1,10 +1,10 @@
 # Project Index — Turbo C Web
 
 ## Architecture Summary
-100% static Vite + TypeScript + plain CSS web app running real Borland Turbo C++ 3.0 (or Turbo C 2.01) inside `js-dos@8.5.4` (`wdosbox.wasm` single-threaded Web Worker; no COOP/COEP headers required).
+100% static Vite + TypeScript + plain CSS web app running real Borland Turbo C++ 1.01 (default; also supports Turbo C 2.01 / Turbo C++ 3.0) inside `js-dos@8.5.4` (`wdosbox.wasm` single-threaded Web Worker; no COOP/COEP headers required).
 
 ## Key Files
-- `src/config.ts` — Single `TC_VERSION` (`"tcpp30" | "tc201"`) and `BYO_TURBO_C` constants.
+- `src/config.ts` — Single `TC_VERSION` (`"tcpp101"` default, or `"tc201"` / `"tcpp30"`) and `BYO_TURBO_C` constants.
 - `shared/tc-profiles.mjs` (+ `.d.mts`) — Shared profile paths (`C:\TC\BIN\TC.EXE`, `C:\TC\BGI`, `C:\WORK`) and `generateDosboxConf()` (`autolock=false`, `vgaonly`, `cycles=max`).
 - `shared/bundle-normalize.mjs` (+ `.d.mts`) — `fflate`-based Turbo C tree/zip detector (`detectTcRoot`), CRLF normalization (`toDosCrlf`), `buildJsdosFromFiles()`, `convertRawZipToJsdos()`, `buildOverlayZip()`.
 - `src/dosbox-conf.ts` — Browser helper with easy-to-tweak `DOSBOX_MACHINE` (`"vgaonly"`) and `DOSBOX_CYCLES` (`"max"`).

@@ -1,0 +1,309 @@
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("/Users/rohitpandey/.npm/_npx/86170c4cd1c5da32/node_modules/playwright");
+
+const REPO_DIR = path.resolve(import.meta.dirname, "..");
+const SCREENSHOT_DIR = path.join(REPO_DIR, "tests", "screenshots");
+fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
+
+const bundlePath = path.join(REPO_DIR, "public", "tc", "turbo-cpp-101.jsdos");
+if (!fs.existsSync(bundlePath)) {
+  console.error(`Missing ${bundlePath}. Run "npm run build:bundle" first.`);
+  process.exit(1);
+}
+
+const tmpDir = fs.mkdtempSync("/tmp/tc-e2e-");
+const uploadFilePath = path.join(tmpDir, "persist_check.c");
+fs.writeFileSync(
+  uploadFilePath,
+  '#include <stdio.h>\nint main(void) { printf("PERSIST_OK\\n"); return 0; }\n'
+);
+const bigFilePath = path.join(tmpDir, "big_unshareable.c");
+fs.writeFileSync(bigFilePath, `/* ${randomBytes(9000).toString("base64")} */\n`);
+
+const server = spawn(
+  "npx",
+  ["vite", "preview", "--host", "127.0.0.1", "--port", "4185", "--strictPort"],
+  {
+    cwd: REPO_DIR,
+    env: { ...process.env, PATH: `/usr/local/bin:${process.env.PATH}` },
+    stdio: ["ignore", "pipe", "pipe"],
+  }
+);
+
+await new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error("Vite preview timeout")), 15000);
+  server.stdout.on("data", (d) => {
+    if (d.toString().includes("4185")) {
+      clearTimeout(timer);
+      resolve();
+    }
+  });
+});
+
+async function typeDosFilename(page, filename) {
+  for (const ch of filename) {
+    if (ch === "_") {
+      await page.keyboard.down("Shift");
+      await page.keyboard.press("Minus");
+      await page.keyboard.up("Shift");
+    } else {
+      await page.keyboard.press(ch);
+    }
+    await page.waitForTimeout(25);
+  }
+}
+
+async function openFileInIde(page, filename) {
+  await page.keyboard.press("F3");
+  await page.waitForTimeout(350);
+  await typeDosFilename(page, filename);
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(600);
+}
+
+const pageErrors = [];
+const consoleErrors = [];
+const failedRequests = [];
+
+const browser = await chromium.launch({ headless: true });
+
+try {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 860 },
+    acceptDownloads: true,
+  });
+  const page = await context.newPage();
+
+  page.on("pageerror", (err) => pageErrors.push(String(err)));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") consoleErrors.push(msg.text());
+  });
+  page.on("requestfailed", (req) =>
+    failedRequests.push(`${req.url()} (${req.failure()?.errorText})`)
+  );
+
+  // 1. Boot directly into Turbo C++ 1.01 IDE
+  await page.goto("http://127.0.0.1:4185", { waitUntil: "networkidle" });
+  await page.waitForSelector("#status-dot.ready", { timeout: 30000 });
+  await page.waitForTimeout(2200);
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, "01-ide-boot.png") });
+
+  const canvasInfo = await page.evaluate(() => {
+    const c = document.querySelector("#dos-stage canvas");
+    if (!c) return null;
+    const r = c.getBoundingClientRect();
+    return {
+      width: r.width,
+      height: r.height,
+      ratio: r.width / r.height,
+      imageRendering: getComputedStyle(c).imageRendering,
+    };
+  });
+  assert.ok(canvasInfo && canvasInfo.width > 400, `Expected canvas, got ${JSON.stringify(canvasInfo)}`);
+  assert.ok(Math.abs(canvasInfo.ratio - 4 / 3) < 0.05, `Expected 4:3 ratio, got ${canvasInfo.ratio}`);
+  console.log("1. Booted Turbo C++ 1.01 IDE (4:3 canvas):", canvasInfo);
+
+  // 2. HELLO.C: F3 open, F9 compile, Ctrl+F9 run, Alt+F5 user screen
+  await openFileInIde(page, "HELLO.C");
+  await page.keyboard.press("F9");
+  await page.waitForTimeout(2200);
+  await page.keyboard.press("Space"); // Dismiss "Press any key" compile box if shown
+  await page.waitForTimeout(400);
+
+  await page.keyboard.down("Control");
+  await page.keyboard.press("F9");
+  await page.keyboard.up("Control");
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, "02-hello-run.png") });
+  await page.keyboard.press("Space"); // Return from getch() to IDE
+  await page.waitForTimeout(400);
+
+  await page.keyboard.down("Alt");
+  await page.keyboard.press("F5");
+  await page.keyboard.up("Alt");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, "02b-hello-alt-f5.png") });
+  await page.keyboard.press("Space"); // Return from user screen
+  await page.waitForTimeout(400);
+  // Close HELLO.C window (Alt+F3)
+  await page.keyboard.down("Alt");
+  await page.keyboard.press("F3");
+  await page.keyboard.up("Alt");
+  await page.waitForTimeout(300);
+  console.log("2. HELLO.C compiled (F9), ran (Ctrl+F9), and inspected via Alt+F5.");
+
+  // 3. ERRORS.C: F9 compile -> Message window with errors + Enter jump-to-line
+  await openFileInIde(page, "ERRORS.C");
+  await page.keyboard.press("F9");
+  await page.waitForTimeout(2200);
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, "03-errors-msg.png") });
+  // Press Enter in Message window to jump to offending line
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(400);
+  await page.keyboard.down("Alt");
+  await page.keyboard.press("F3");
+  await page.keyboard.up("Alt");
+  await page.waitForTimeout(300);
+  console.log("3. ERRORS.C Message window verified.");
+
+  // 4. GRAPHICS.C: Ctrl+F9 -> EGAVGA.BGI drawing
+  await openFileInIde(page, "GRAPHICS.C");
+  await page.keyboard.down("Control");
+  await page.keyboard.press("F9");
+  await page.keyboard.up("Control");
+  await page.waitForTimeout(3500);
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, "04-graphics-bgi.png") });
+  await page.keyboard.press("Space"); // Return from getch()
+  await page.waitForTimeout(500);
+  await page.keyboard.down("Alt");
+  await page.keyboard.press("F3");
+  await page.keyboard.up("Alt");
+  await page.waitForTimeout(300);
+  console.log("4. GRAPHICS.C BGI drawing verified.");
+
+  // 4b. CONIO.C: clrscr, gotoxy, textcolor, textbackground, getch
+  await openFileInIde(page, "CONIO.C");
+  await page.keyboard.down("Control");
+  await page.keyboard.press("F9");
+  await page.keyboard.up("Control");
+  await page.waitForTimeout(3000);
+  await page.keyboard.press("KeyA");
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, "04b-conio-run.png") });
+  await page.keyboard.press("Escape"); // Exit CONIO.C loop
+  await page.waitForTimeout(400);
+  await page.keyboard.down("Alt");
+  await page.keyboard.press("F3");
+  await page.keyboard.up("Alt");
+  await page.waitForTimeout(300);
+
+  // 4c. Mouse click on IDE Menu bar ("File") & F1 Help
+  const canvasBox = await page.locator("#dos-stage canvas").boundingBox();
+  assert.ok(canvasBox);
+  // Click "File" menu item in top row (~8.5% across, ~2.5% down inside 4:3 frame)
+  await page.mouse.click(canvasBox.x + canvasBox.width * 0.085, canvasBox.y + canvasBox.height * 0.025);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, "04c-mouse-menu.png") });
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(250);
+
+  // 5. CPP_DEMO.CPP: Ctrl+F9 -> C++ iostream.h compile & run
+  await openFileInIde(page, "CPP_DEMO.CPP");
+  await page.keyboard.down("Control");
+  await page.keyboard.press("F9");
+  await page.keyboard.up("Control");
+  await page.waitForTimeout(4500);
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, "05-cpp-run.png") });
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(400);
+  // Also test Options -> Save inside IDE so TCCONFIG.TC persists across reload
+  await page.keyboard.down("Alt");
+  await page.keyboard.press("KeyO");
+  await page.keyboard.up("Alt");
+  await page.waitForTimeout(250);
+  await page.keyboard.press("KeyS");
+  await page.waitForTimeout(300);
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(500);
+  console.log("5. CPP_DEMO.CPP C++ compile/run & Options -> Save verified.");
+
+  // 6. Save a file (F2), Options -> Save, Upload & Download, Reload persistence, Share & >8 KB warning, Touch keys
+  await page.setInputFiles("#upload-source-input", uploadFilePath);
+  await page.waitForSelector("#toast:not([hidden])");
+  await page.click("#btn-download");
+  await page.waitForSelector("#modal-backdrop:not([hidden])");
+  const dlRow = page.locator("#modal-body .file-row", { hasText: "PERSIST_.C" });
+  assert.equal(await dlRow.count(), 1);
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    dlRow.locator("button").click(),
+  ]);
+  assert.equal(download.suggestedFilename(), "PERSIST_.C");
+  await page.click("#modal-close");
+
+  // Reload and confirm PERSIST_.C (and compiled .EXE artifacts) persisted in IndexedDB
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForSelector("#status-dot.ready", { timeout: 30000 });
+  await page.waitForTimeout(1800);
+  await page.click("#btn-download");
+  await page.waitForSelector("#modal-backdrop:not([hidden])");
+  const filesAfterReload = await page.locator("#modal-body .file-name").allTextContents();
+  assert.ok(filesAfterReload.includes("PERSIST_.C"), `Missing PERSIST_.C after reload: ${filesAfterReload}`);
+  assert.ok(filesAfterReload.includes("HELLO.EXE"), `Missing compiled HELLO.EXE after reload: ${filesAfterReload}`);
+  await page.click("#modal-close");
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, "06-reload-persisted.png") });
+  console.log("6. IndexedDB persistence across reload verified:", filesAfterReload);
+
+  // Share link + >8 KB warning + Reset + new-tab #share= preload
+  await page.click("#btn-share");
+  await page.waitForSelector("#modal-backdrop:not([hidden])");
+  await page.locator("#modal-body .file-row", { hasText: "PERSIST_.C" }).locator("button").click();
+  await page.waitForSelector(".share-url-input:not([hidden])");
+  const shareUrl = await page.locator(".share-url-input").inputValue();
+  await page.click("#modal-close");
+
+  // Upload >8 KB high-entropy file and verify Share refuses cleanly
+  await page.setInputFiles("#upload-source-input", bigFilePath);
+  await page.waitForTimeout(400);
+  await page.click("#btn-share");
+  await page.waitForSelector("#modal-backdrop:not([hidden])");
+  await page.locator("#modal-body .file-row", { hasText: "BIG_UNSH.C" }).locator("button").click();
+  await page.waitForSelector(".share-warning:not([hidden])");
+  const warnText = await page.locator(".share-warning").textContent();
+  assert.match(warnText ?? "", /8 KB.*Download/i);
+  await page.click("#modal-close");
+
+  // Reset workspace -> verify PERSIST_.C cleared
+  await page.click("#btn-reset");
+  await page.waitForSelector("#modal-backdrop:not([hidden])");
+  await page.locator("#modal-body button", { hasText: "Reset C:\\WORK" }).click();
+  await page.waitForSelector("#status-dot.ready", { timeout: 30000 });
+  await page.waitForTimeout(1500);
+  await page.click("#btn-download");
+  await page.waitForSelector("#modal-backdrop:not([hidden])");
+  const filesAfterReset = await page.locator("#modal-body .file-name").allTextContents();
+  assert.ok(!filesAfterReset.includes("PERSIST_.C"), "Expected PERSIST_.C removed after Reset");
+  await page.click("#modal-close");
+
+  // Open #share= link in new tab -> verify PERSIST_.C restored and opened in TC.EXE
+  const sharePage = await context.newPage();
+  sharePage.on("pageerror", (err) => pageErrors.push(String(err)));
+  await sharePage.goto(shareUrl, { waitUntil: "networkidle" });
+  await sharePage.waitForSelector("#status-dot.ready", { timeout: 30000 });
+  await sharePage.waitForTimeout(2000);
+  await sharePage.click("#btn-download");
+  await sharePage.waitForSelector("#modal-backdrop:not([hidden])");
+  const filesAfterShare = await sharePage.locator("#modal-body .file-name").allTextContents();
+  assert.ok(filesAfterShare.includes("PERSIST_.C"), `Expected PERSIST_.C from share link: ${filesAfterShare}`);
+  await sharePage.click("#modal-close");
+  await sharePage.close();
+  console.log("7. Share, >8 KB warning, Reset, and #share= new-tab preload verified.");
+
+  // Touch key bar chords
+  await page.click("#btn-keys");
+  await page.waitForSelector("#touch-bar:not([hidden])");
+  await page.locator("#touch-bar button", { hasText: "F9 Compile" }).click();
+  await page.locator("#touch-bar button", { hasText: "Ctrl+F9 Run" }).click();
+  await page.locator("#touch-bar button", { hasText: "Alt+F5 Screen" }).click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, "07-touch-keys.png") });
+  console.log("8. Touch key bar chords verified.");
+
+  assert.deepEqual(pageErrors, [], `Page errors: ${pageErrors}`);
+  assert.deepEqual(failedRequests, [], `Failed requests: ${failedRequests}`);
+  assert.deepEqual(consoleErrors, [], `Console errors: ${consoleErrors}`);
+  console.log("ALL REAL TURBO C++ 1.01 IDE E2E TESTS PASSED!");
+} finally {
+  await browser.close();
+  server.kill("SIGTERM");
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+}

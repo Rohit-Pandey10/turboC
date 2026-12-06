@@ -1,4 +1,4 @@
-export type TcVersion = "tcpp30" | "tc201";
+export type TcVersion = "tcpp101" | "tcpp30" | "tc201";
 
 export interface TcProfile {
   id: TcVersion;

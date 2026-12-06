@@ -69,8 +69,9 @@ export function detectTcRoot(entryPaths) {
  * Validates and builds a .jsdos archive (Uint8Array) from a map of file entries
  * and sample programs for C:\WORK.
  */
-export function buildJsdosFromFiles(fileMap, sampleMap, profileId = "tcpp30") {
-  const profile = TC_PROFILES[profileId] || TC_PROFILES.tcpp30;
+export function buildJsdosFromFiles(fileMap, sampleMap, profileId = "tcpp101") {
+  const profile = TC_PROFILES[profileId] || TC_PROFILES.tcpp101;
+  const usesBinDir = profileId === "tcpp101" || profileId === "tcpp30";
   const cleanMap = {};
   for (const [k, v] of Object.entries(fileMap)) {
     const norm = normalizeZipPath(k);
@@ -82,13 +83,13 @@ export function buildJsdosFromFiles(fileMap, sampleMap, profileId = "tcpp30") {
   if (!detected) {
     throw new Error(
       `Could not find TC.EXE inside the provided ${profile.label} files. ` +
-        `Expected BIN/TC.EXE (Turbo C++ 3.0) or TC.EXE.`
+        `Expected BIN/TC.EXE (${profile.label}) or TC.EXE.`
     );
   }
 
-  if (profileId === "tcpp30" && !detected.hasBinDir) {
+  if (usesBinDir && !detected.hasBinDir) {
     throw new Error(
-      `Found TC.EXE, but expected Turbo C++ 3.0 layout (BIN/TC.EXE, INCLUDE/, LIB/, BGI/). ` +
+      `Found TC.EXE, but expected ${profile.label} layout (BIN/TC.EXE, INCLUDE/, LIB/, BGI/). ` +
         `If you are using Turbo C 2.01, switch TC_VERSION to "tc201" in src/config.ts.`
     );
   }
@@ -127,8 +128,8 @@ export function buildJsdosFromFiles(fileMap, sampleMap, profileId = "tcpp30") {
     }
   }
 
-  // Ensure BGI drivers/fonts are present in C:\TC\BGI (canonical TC++ 3.0 path).
-  if (profileId === "tcpp30") {
+  // Ensure BGI drivers/fonts are present in C:\TC\BGI (canonical TC++ path).
+  if (usesBinDir) {
     for (const entry of bgiEntries) {
       const bgiTarget = `${profile.tcRoot}/BGI/${entry.baseName}`;
       if (!hasCaseInsensitiveKey(outFiles, bgiTarget)) {
@@ -165,7 +166,7 @@ export function buildJsdosFromFiles(fileMap, sampleMap, profileId = "tcpp30") {
 /**
  * Wraps an arbitrary raw Turbo C++ 3.0 .zip buffer into a valid .jsdos bundle.
  */
-export function convertRawZipToJsdos(zipBytes, sampleMap, profileId = "tcpp30") {
+export function convertRawZipToJsdos(zipBytes, sampleMap, profileId = "tcpp101") {
   const entries = unzipSync(zipBytes);
   return buildJsdosFromFiles(entries, sampleMap, profileId);
 }
