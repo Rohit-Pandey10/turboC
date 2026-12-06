@@ -11,7 +11,7 @@
 - `src/dosbox-conf.ts` — Single constants `DOSBOX_MEMSIZE_MB` (`16`), `DOSBOX_MACHINE` (`"vgaonly"`), and `DOSBOX_CYCLES` (`"max limit 60000"`).
 - `src/storage/idb.ts` — IndexedDB store (`turbo-c-web-v1` / `blobs`) for `workspace_delta:<profile>` and `byo_bundle:<profile>`.
 - `src/emulator/bundle-builder.ts` — Embeds `samples/*` via `?raw`, normalizes BYO zips, builds boot overlays.
-- `src/emulator/runner.ts` — `TurboCRunner`: tracks Web Workers for `stopAndRestart()`, auto-pauses after 10s inactive tab/window, 20s stuck-frame watchdog, filters `ci.persist(true)` deltas to `C:\WORK` only, checks browser quota, gates audio on first user gesture + `setMuted()`, and opens `#share=` safely without auto-compile/run.
+- `src/emulator/runner.ts` — `TurboCRunner`: tracks Web Workers for `stopAndRestart()`, auto-pauses after 10s inactive tab/window, 20s stuck-frame watchdog, filters `ci.persist(true)` deltas to `C:\WORK` only, checks browser quota, gates audio on first user gesture + `setMuted()`, syncs pointer coordinates 1:1 against `<canvas>` bounds (`handleStagePointer`), and opens `#share=` safely without auto-compile/run.
 - `src/features/share.ts` — Strictly validates `{ n, c }` payloads, sanitizes DOS 8.3 `.C`/`.CPP`/`.H` names, enforces `8 KB` hash / `64 KB` decoded limits.
 - `src/features/file-transfer.ts` — Safe single-file downloads and `MAX_WORK_FILES`/`MAX_WORK_TOTAL_BYTES`-checked zip exports.
 - `src/features/touch-keys.ts` — `TouchKeyBar` with sticky `Ctrl`/`Alt` modifiers, `F1`–`F10`, arrows, and quick chords using js-dos GLFW key codes.

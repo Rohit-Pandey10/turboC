@@ -221,6 +221,7 @@ export class TurboCRunner {
   private pingInFlight = false;
   private stuckBannerShown = false;
   private isDisposed = false;
+  private activePointerButtons = new Set<number>();
 
   constructor(stageEl: HTMLElement, callbacks: RunnerCallbacks) {
     this.stageEl = stageEl;
@@ -233,7 +234,79 @@ export class TurboCRunner {
     window.addEventListener("focus", this.handleWindowFocus);
     document.addEventListener("pointerdown", this.handleFirstGesture, { capture: true, once: true });
     document.addEventListener("keydown", this.handleFirstGesture, { capture: true, once: true });
+
+    this.stageEl.addEventListener("pointerdown", this.handleStagePointer, { capture: true });
+    this.stageEl.addEventListener("pointermove", this.handleStagePointer, { capture: true });
+    this.stageEl.addEventListener("pointerup", this.handleStagePointer, { capture: true });
+    this.stageEl.addEventListener("pointercancel", this.handleStagePointer, { capture: true });
+    this.stageEl.addEventListener("contextmenu", this.handleStageContextMenu);
   }
+
+  /**
+   * Maps pointer coordinates directly onto the rendered <canvas> rect,
+   * overriding js-dos v8's mc() helper which ignores renderAspect / CSS fill
+   * and assumes 720x400 (1.8) letterboxing inside the canvas.
+   */
+  private handleStagePointer = (e: PointerEvent): void => {
+    if (!this.ci || !this.isRunning()) return;
+    if (!(e.target instanceof HTMLCanvasElement)) return;
+
+    const canvas = e.target;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    e.stopPropagation();
+
+    if (e.type === "pointerdown") {
+      this.handleFirstGesture();
+      this.stageEl.focus({ preventScroll: true });
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if pointer capture is unavailable (e.g. synthetic events)
+      }
+    } else if (e.type === "pointerup" || e.type === "pointercancel") {
+      try {
+        if (canvas.hasPointerCapture(e.pointerId)) {
+          canvas.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Ignore release errors
+      }
+    }
+
+    if (this.isEffectivePaused()) return;
+    this.noteUserInput();
+
+    let x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    let y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    if (x <= 0.004) x = 0;
+    else if (x >= 0.996) x = 1;
+    if (y <= 0.004) y = 0;
+    else if (y >= 0.996) y = 1;
+
+    this.ci.sendMouseMotion(x, y);
+
+    const dosBtn = e.button === 2 ? 1 : e.button === 1 ? 2 : 0;
+    if (e.type === "pointerdown") {
+      this.activePointerButtons.add(dosBtn);
+      this.ci.sendMouseButton(dosBtn, true);
+    } else if (e.type === "pointerup") {
+      this.activePointerButtons.delete(dosBtn);
+      this.ci.sendMouseButton(dosBtn, false);
+    } else if (e.type === "pointercancel") {
+      for (const pressed of this.activePointerButtons) {
+        this.ci.sendMouseButton(pressed, false);
+      }
+      this.activePointerButtons.clear();
+    }
+  };
+
+  private handleStageContextMenu = (e: MouseEvent): void => {
+    if (this.isRunning() && e.target instanceof HTMLCanvasElement) {
+      e.preventDefault();
+    }
+  };
 
   private handleFirstGesture = (): void => {
     this.hasUserGesture = true;
@@ -532,7 +605,7 @@ export class TurboCRunner {
       workerThread: true,
       backend: "dosbox",
       renderBackend: "canvas",
-      renderAspect: "4/3",
+      renderAspect: "Fit",
       imageRendering: "pixelated",
       kiosk: true,
       autoStart: true,
@@ -831,6 +904,7 @@ export class TurboCRunner {
       window.clearTimeout(this.idlePauseTimer);
       this.idlePauseTimer = null;
     }
+    this.activePointerButtons.clear();
     this.ci = null;
 
     if (this.dosProps) {
@@ -862,6 +936,11 @@ export class TurboCRunner {
     window.removeEventListener("focus", this.handleWindowFocus);
     document.removeEventListener("pointerdown", this.handleFirstGesture, true);
     document.removeEventListener("keydown", this.handleFirstGesture, true);
+    this.stageEl.removeEventListener("pointerdown", this.handleStagePointer, true);
+    this.stageEl.removeEventListener("pointermove", this.handleStagePointer, true);
+    this.stageEl.removeEventListener("pointerup", this.handleStagePointer, true);
+    this.stageEl.removeEventListener("pointercancel", this.handleStagePointer, true);
+    this.stageEl.removeEventListener("contextmenu", this.handleStageContextMenu);
     await this.stopEmulator(true);
   }
 }

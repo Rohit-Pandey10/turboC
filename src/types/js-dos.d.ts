@@ -39,6 +39,8 @@ export interface CommandInterface {
   exit: () => Promise<void>;
   simulateKeyPress: (...keyCodes: number[]) => void;
   sendKeyEvent: (keyCode: number, pressed: boolean) => void;
+  sendMouseMotion: (x: number, y: number) => void;
+  sendMouseButton: (button: number, pressed: boolean) => void;
   persist: (onlyChanges?: boolean) => Promise<Uint8Array | null>;
   asyncifyStats: () => Promise<{
     messageReceived: number;

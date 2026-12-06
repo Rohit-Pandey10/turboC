@@ -165,17 +165,21 @@ try {
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, "01-ide-boot.png") });
 
   const canvasInfo = await page.evaluate(() => {
+    const crt = document.querySelector("#crt-frame");
     const c = document.querySelector("#dos-stage canvas");
-    if (!c) return null;
+    if (!c || !crt) return null;
     const r = c.getBoundingClientRect();
+    const cr = crt.getBoundingClientRect();
     return {
       width: r.width,
       height: r.height,
+      crtWidth: cr.width,
       ratio: r.width / r.height,
       imageRendering: getComputedStyle(c).imageRendering,
     };
   });
   assert.ok(canvasInfo && canvasInfo.width > 400, `Expected canvas, got ${JSON.stringify(canvasInfo)}`);
+  assert.ok(Math.abs(canvasInfo.width - canvasInfo.crtWidth) < 2, `Expected zero inner sidebars, got ${JSON.stringify(canvasInfo)}`);
   assert.ok(Math.abs(canvasInfo.ratio - 4 / 3) < 0.05, `Expected 4:3 ratio, got ${canvasInfo.ratio}`);
 
   const footerText = await page.locator(".app-footer").textContent();
@@ -394,19 +398,25 @@ try {
   assert.equal(await page.getAttribute("#btn-mute", "aria-pressed"), "false");
 
   await page.setInputFiles("#upload-source-input", disallowedUploadPath);
-  await page.waitForSelector("#toast:not([hidden])");
+  await page.waitForFunction(
+    () => !document.getElementById("toast")?.hidden && /\.EXE/i.test(document.getElementById("toast")?.textContent ?? "")
+  );
   const rejectToast = await page.locator("#toast").textContent();
   assert.match(rejectToast ?? "", /\.EXE.*not allowed/i);
 
-  // Overwrite prompt when uploading an existing filename (HELLO.C sample or PERSIST_.C)
+  // Overwrite prompt when uploading an existing filename (wait until 1st upload finishes writing C:\WORK)
   await page.setInputFiles("#upload-source-input", uploadFilePath);
-  await page.waitForSelector("#toast:not([hidden])");
+  await page.waitForFunction(
+    () => !document.getElementById("toast")?.hidden && /Uploaded PERSIST_\.C/i.test(document.getElementById("toast")?.textContent ?? "")
+  );
   await page.setInputFiles("#upload-source-input", uploadFilePath);
   await page.waitForSelector("#modal-backdrop:not([hidden])");
   const renameBtn = page.locator("#modal-body button", { hasText: "Save as" });
   assert.equal(await renameBtn.count(), 1);
   await renameBtn.click();
-  await page.waitForSelector("#toast:not([hidden])");
+  await page.waitForFunction(
+    () => !document.getElementById("toast")?.hidden && /Uploaded PERSIST\d+\.C/i.test(document.getElementById("toast")?.textContent ?? "")
+  );
   console.log("8. Limits modal, Mute toggle, disallowed upload & overwrite prompt verified.");
 
   // Touch key bar chords
@@ -489,6 +499,61 @@ try {
   assert.ok(filesAfterTcHeal.includes("RSTCHECK.TXT"), `Expected C:\\TC\\BIN\\TCC.EXE to heal on reload: ${filesAfterTcHeal}`);
   await page.click("#modal-close");
   console.log("10. C:\\WORK-only persistence & C:\\TC self-heal on reload verified:", filesAfterTcHeal);
+
+  // 11. Verify 1:1 mouse coordinate alignment, windowed Fill toggle, and Fullscreen zero-sidebar layout
+  const box43 = await page.locator("#dos-stage canvas").boundingBox();
+  assert.ok(box43);
+  for (const [fx, fy] of [[0.25, 0.20], [0.75, 0.50]]) {
+    await page.mouse.move(box43.x + box43.width * fx, box43.y + box43.height * fy);
+    await page.waitForTimeout(180);
+    const pos = await page.evaluate(() => {
+      const c = document.querySelector("#dos-stage canvas");
+      const tmp = document.createElement("canvas");
+      tmp.width = c.width; tmp.height = c.height;
+      const ctx = tmp.getContext("2d");
+      ctx.drawImage(c, 0, 0);
+      const img = ctx.getImageData(0, 0, c.width, c.height).data;
+      let minY = 999, maxY = -1, minX = 999, maxX = -1;
+      for (let y = 34; y < 254; y++) {
+        for (let x = 100; x < 620; x++) {
+          const i = (y * c.width + x) * 4;
+          if (img[i] > 50 || img[i + 1] > 50 || img[i + 2] < 120) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      return {
+        fracX: maxX >= 0 ? ((minX + maxX) / 2) / c.width : -1,
+        fracY: maxY >= 0 ? ((minY + maxY) / 2) / c.height : -1,
+      };
+    });
+    assert.ok(Math.abs(pos.fracX - fx) < 0.03, `Cursor X mismatch: expected ${fx}, got ${pos.fracX}`);
+    assert.ok(Math.abs(pos.fracY - fy) < 0.03, `Cursor Y mismatch: expected ${fy}, got ${pos.fracY}`);
+  }
+
+  await page.click("#btn-aspect");
+  await page.waitForTimeout(250);
+  const fillBounds = await page.evaluate(() => ({
+    slotW: document.querySelector(".crt-slot").getBoundingClientRect().width,
+    canvasW: document.querySelector("#dos-stage canvas").getBoundingClientRect().width,
+  }));
+  assert.ok(Math.abs(fillBounds.canvasW - fillBounds.slotW) < 2, `Expected full-width Fill stage: ${JSON.stringify(fillBounds)}`);
+  await page.click("#btn-aspect");
+
+  await page.click("#btn-fullscreen");
+  await page.waitForTimeout(350);
+  const fsBounds = await page.evaluate(() => ({
+    vpW: window.innerWidth,
+    vpH: window.innerHeight,
+    canvas: document.querySelector("#dos-stage canvas").getBoundingClientRect(),
+  }));
+  assert.equal(fsBounds.canvas.width, fsBounds.vpW);
+  assert.equal(fsBounds.canvas.height, fsBounds.vpH);
+  assert.equal(fsBounds.canvas.left, 0);
+  console.log("11. 1:1 mouse alignment, Fill toggle, and Fullscreen zero-sidebar layout verified.");
 
   assert.deepEqual(cspViolations, [], `CSP violations: ${cspViolations}`);
   assert.deepEqual(externalRequests, [], `External requests: ${externalRequests}`);

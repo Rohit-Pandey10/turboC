@@ -50,6 +50,9 @@
           <button id="btn-keys" type="button" class="tb-btn" aria-pressed="false" title="Toggle on-screen F-keys and modifier bar">
             Keys
           </button>
+          <button id="btn-aspect" type="button" class="tb-btn" aria-pressed="false" title="Toggle between 4:3 CRT frame and full-width display">
+            Fill
+          </button>
           <button id="btn-fullscreen" type="button" class="tb-btn tb-btn-primary" title="Enter fullscreen (enables Keyboard Lock for Ctrl+W in Chromium)">
             Fullscreen
           </button>
@@ -76,7 +79,8 @@
       </div>
 
       <main class="stage-area">
-        <div id="crt-frame" class="crt-frame">
+        <div class="crt-slot">
+          <div id="crt-frame" class="crt-frame">
           <div id="dos-stage" class="dos-stage" tabindex="0" aria-label="Turbo C++ DOS emulator display"></div>
 
           <!-- Subtle paused overlay when tab is inactive >10s -->
@@ -124,6 +128,7 @@
               <p id="byo-error" class="byo-error" hidden></p>
             </div>
           </section>
+        </div>
         </div>
 
         <div id="shortcut-hint" class="shortcut-hint" hidden>

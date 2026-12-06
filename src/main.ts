@@ -68,6 +68,7 @@ const btnReset = byId<HTMLButtonElement>("btn-reset");
 const btnMute = byId<HTMLButtonElement>("btn-mute");
 const btnLimits = byId<HTMLButtonElement>("btn-limits");
 const btnKeys = byId<HTMLButtonElement>("btn-keys");
+const btnAspect = byId<HTMLButtonElement>("btn-aspect");
 const btnFullscreen = byId<HTMLButtonElement>("btn-fullscreen");
 
 const shortcutHint = byId<HTMLDivElement>("shortcut-hint");
@@ -701,6 +702,14 @@ btnLimits.addEventListener("click", () => {
     }
     body.appendChild(list);
   });
+});
+
+btnAspect.addEventListener("click", () => {
+  const isFill = crtFrame.classList.toggle("fill-stage");
+  btnAspect.setAttribute("aria-pressed", String(isFill));
+  btnAspect.textContent = isFill ? "4:3" : "Fill";
+  btnAspect.blur();
+  focusEmulator();
 });
 
 btnFullscreen.addEventListener("click", () => {

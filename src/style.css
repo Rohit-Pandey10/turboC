@@ -260,20 +260,29 @@ html body {
   gap: 8px;
 }
 
-.crt-frame {
-  position: relative;
-  width: min(100%, calc((100dvh - 134px) * 4 / 3), 1080px);
-  aspect-ratio: 4 / 3;
-  max-height: 100%;
-  background: #000000;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  overflow: hidden;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+.crt-slot {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.app-shell.touch-open .crt-frame {
-  width: min(100%, calc((100dvh - 234px) * 4 / 3), 1080px);
+.crt-frame {
+  position: relative;
+  width: min(100cqw, calc(100cqh * 4 / 3));
+  height: min(100cqh, calc(100cqw * 3 / 4));
+  background: #000000;
+  box-shadow: 0 0 0 1px var(--border), 0 18px 50px rgba(0, 0, 0, 0.55);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.crt-frame.fill-stage {
+  width: 100cqw;
+  height: 100cqh;
 }
 
 .crt-frame.drag-over {
@@ -288,8 +297,13 @@ html body {
   background: #000000;
 }
 
-/* Enforce crisp pixel scaling & hide any residual js-dos chrome */
+/* Enforce crisp pixel scaling, edge-to-edge canvas fill (zero black sidebars), & touch pointer support */
 .dos-stage canvas {
+  width: 100% !important;
+  height: 100% !important;
+  left: 0 !important;
+  top: 0 !important;
+  touch-action: none;
   image-rendering: pixelated !important;
   image-rendering: crisp-edges !important;
 }
