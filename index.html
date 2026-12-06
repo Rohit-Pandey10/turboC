@@ -66,26 +66,27 @@
             </div>
           </section>
 
-          <!-- BYO / Missing bundle dropzone overlay -->
+          <!-- Bundle error / BYO fallback overlay -->
           <section id="byo-screen" class="stage-overlay byo-screen" hidden>
             <div class="byo-card">
-              <h1 id="byo-title" class="byo-title">Supply Turbo C++ 3.0 Binaries</h1>
+              <h1 id="byo-title" class="byo-title">Supply Turbo C++ Archive</h1>
               <p id="byo-desc" class="byo-desc">
-                Drop your local Turbo C++ 3.0 <code>.zip</code> archive below to boot immediately.
+                Drop your local Turbo C++ <code>.zip</code> archive below to boot immediately.
                 Files stay inside your browser&rsquo;s IndexedDB and are never uploaded to any server.
               </p>
 
+              <div id="bundle-retry-row" class="bundle-retry-row" hidden>
+                <button id="btn-retry-bundle" type="button" class="tb-btn tb-btn-primary">
+                  Retry Loading Bundle
+                </button>
+              </div>
+
               <label id="byo-dropzone" class="byo-dropzone" for="byo-zip-input">
                 <input id="byo-zip-input" type="file" accept=".zip,.jsdos" hidden />
-                <span class="byo-drop-label">Drop Turbo C++ 3.0 .zip here, or click to browse</span>
-                <span class="byo-drop-sub">Expects BIN/TC.EXE, INCLUDE/, LIB/, and BGI/</span>
+                <span class="byo-drop-label">Drop an installed Turbo C++ .zip here, or click to browse</span>
+                <span class="byo-drop-sub">Optional fallback: expects BIN/TC.EXE, INCLUDE/, LIB/, and BGI/</span>
               </label>
 
-              <div id="byo-cli-help" class="byo-cli-help">
-                <p>Or package locally before deploying:</p>
-                <pre><code># Drop TC files into tc-source/ (BIN/, INCLUDE/, LIB/, BGI/)
-npm run build:bundle</code></pre>
-              </div>
               <p id="byo-error" class="byo-error" hidden></p>
             </div>
           </section>
@@ -101,6 +102,15 @@ npm run build:bundle</code></pre>
 
         <div id="touch-bar" class="touch-bar" hidden aria-label="On-screen Turbo C keys"></div>
       </main>
+
+      <footer class="app-footer">
+        Borland Turbo C++ 1.01, released free by Borland/Embarcadero as Antique Software. Not affiliated with Embarcadero.
+        <a
+          href="https://web.archive.org/web/20100305223502/http://edn.embarcadero.com/article/21751"
+          target="_blank"
+          rel="noopener noreferrer"
+        >Original download page</a>
+      </footer>
 
       <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 

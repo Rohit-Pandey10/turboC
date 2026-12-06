@@ -34,8 +34,10 @@ export interface WorkFileEntry {
 }
 
 const SOURCE_EXTS = new Set([".C", ".CPP", ".H", ".HPP", ".TXT"]);
-const JSDOS_CSS_PATH = "/vendor/js-dos/js-dos.css";
-const JSDOS_JS_PATH = "/vendor/js-dos/js-dos.js";
+const ASSET_SUFFIX = `?v=${typeof __JSDOS_ASSET_TAG__ !== "undefined" ? __JSDOS_ASSET_TAG__ : "dev"}`;
+const BUNDLE_SUFFIX = `?v=${typeof __BUNDLE_HASH__ !== "undefined" ? __BUNDLE_HASH__ : "dev"}`;
+const JSDOS_CSS_PATH = `/vendor/js-dos/js-dos.css${ASSET_SUFFIX}`;
+const JSDOS_JS_PATH = `/vendor/js-dos/js-dos.js${ASSET_SUFFIX}`;
 const EMULATORS_PREFIX = "/vendor/js-dos/emulators/";
 
 let jsDosLoadPromise: Promise<void> | null = null;
@@ -45,10 +47,11 @@ function loadJsDosRuntime(): Promise<void> {
   if (jsDosLoadPromise) return jsDosLoadPromise;
 
   jsDosLoadPromise = new Promise((resolve, reject) => {
-    if (!document.querySelector(`link[href="${JSDOS_CSS_PATH}"]`)) {
+    if (!document.querySelector(`link[data-jsdos-css]`)) {
       const link = document.createElement("link");
       link.rel = "stylesheet";
       link.href = JSDOS_CSS_PATH;
+      link.dataset.jsdosCss = "1";
       // Prepend so js-dos's Tailwind preflight never overrides our app styles.
       document.head.prepend(link);
     }
@@ -202,19 +205,24 @@ export class TurboCRunner {
         percent: 25,
       });
 
-      bundleBytes = await fetchBundleWithProgress(
-        ACTIVE_PROFILE.bundleUrl,
-        (pct, loaded, total) => {
-          const mbLoaded = (loaded / (1024 * 1024)).toFixed(2);
-          const mbTotal = total > 0 ? ` / ${(total / (1024 * 1024)).toFixed(2)} MB` : " MB";
-          this.onStatus({
-            phase: "loading",
-            message: `Downloading ${ACTIVE_PROFILE.label}...`,
-            detail: `${mbLoaded}${mbTotal}`,
-            percent: Math.round(25 + pct * 0.45),
-          });
-        }
-      );
+      try {
+        bundleBytes = await fetchBundleWithProgress(
+          `${ACTIVE_PROFILE.bundleUrl}${BUNDLE_SUFFIX}`,
+          (pct, loaded, total) => {
+            const mbLoaded = (loaded / (1024 * 1024)).toFixed(2);
+            const mbTotal = total > 0 ? ` / ${(total / (1024 * 1024)).toFixed(2)} MB` : " MB";
+            this.onStatus({
+              phase: "loading",
+              message: `Downloading ${ACTIVE_PROFILE.label}...`,
+              detail: `${mbLoaded}${mbTotal}`,
+              percent: Math.round(25 + pct * 0.45),
+            });
+          }
+        );
+      } catch (err) {
+        console.warn("[bundle] Fetch failed:", err);
+        bundleBytes = null;
+      }
 
       if (!bundleBytes && storedByo) {
         bundleBytes = storedByo;
@@ -223,9 +231,9 @@ export class TurboCRunner {
       if (!bundleBytes) {
         this.onStatus({
           phase: "missing-bundle",
-          message: `${ACTIVE_PROFILE.bundleFile} not found in /public/tc/`,
+          message: `Failed to load ${ACTIVE_PROFILE.label} bundle`,
           detail:
-            "Build the bundle with `npm run build:bundle` after placing your Turbo C++ 3.0 files in tc-source/, or load a local .zip below.",
+            `Could not download or verify ${ACTIVE_PROFILE.bundleUrl}. Check your connection and retry, or load a local .zip archive below.`,
         });
         return;
       }
@@ -304,6 +312,7 @@ export class TurboCRunner {
 
     this.dosProps = dosFn(this.stageEl, {
       pathPrefix: EMULATORS_PREFIX,
+      pathSuffix: ASSET_SUFFIX,
       theme: "dark",
       dosboxConf: effectiveConf,
       jsdosConf: { version: "8" },

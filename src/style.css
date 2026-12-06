@@ -180,7 +180,7 @@ html body {
 
 .crt-frame {
   position: relative;
-  width: min(100%, calc((100dvh - 110px) * 4 / 3), 1080px);
+  width: min(100%, calc((100dvh - 134px) * 4 / 3), 1080px);
   aspect-ratio: 4 / 3;
   max-height: 100%;
   background: #000000;
@@ -191,7 +191,7 @@ html body {
 }
 
 .app-shell.touch-open .crt-frame {
-  width: min(100%, calc((100dvh - 210px) * 4 / 3), 1080px);
+  width: min(100%, calc((100dvh - 234px) * 4 / 3), 1080px);
 }
 
 .crt-frame.drag-over {
@@ -354,6 +354,36 @@ html body {
 .byo-drop-sub {
   font-size: 12px;
   color: var(--text-muted);
+}
+
+.bundle-retry-row {
+  margin-bottom: 14px;
+}
+
+.bundle-retry-row[hidden] {
+  display: none !important;
+}
+
+.app-footer {
+  flex: 0 0 auto;
+  padding: 5px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 11px;
+  text-align: center;
+  line-height: 1.4;
+}
+
+.app-footer a {
+  color: #93c5fd;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  margin-left: 6px;
+}
+
+.app-footer a:hover {
+  color: #bfdbfe;
 }
 
 .byo-cli-help {

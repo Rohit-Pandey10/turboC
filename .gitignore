@@ -9,9 +9,10 @@ public/vendor/js-dos/*
 !public/vendor/js-dos/.gitkeep
 public/emulators/
 
-# Do not commit Borland binaries or built .jsdos bundles
+# Keep raw Borland source downloads/archives out of Git; ship only the stripped .jsdos bundle
 tc-source/
 public/tc/*.jsdos
+!public/tc/turbo-cpp-101.jsdos
 
-# E2E screenshot artifacts (keep folder clean unless explicitly needed)
+# E2E screenshot artifacts
 tests/screenshots/

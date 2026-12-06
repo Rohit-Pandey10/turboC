@@ -27,20 +27,22 @@ fs.writeFileSync(
 const bigFilePath = path.join(tmpDir, "big_unshareable.c");
 fs.writeFileSync(bigFilePath, `/* ${randomBytes(9000).toString("base64")} */\n`);
 
-const server = spawn(
-  "npx",
-  ["vite", "preview", "--host", "127.0.0.1", "--port", "4185", "--strictPort"],
-  {
-    cwd: REPO_DIR,
-    env: { ...process.env, PATH: `/usr/local/bin:${process.env.PATH}` },
-    stdio: ["ignore", "pipe", "pipe"],
-  }
-);
+const useServe = process.env.E2E_USE_SERVE === "1";
+const serverArgs = useServe
+  ? ["--yes", "serve", "dist", "-l", "4185"]
+  : ["vite", "preview", "--host", "127.0.0.1", "--port", "4185", "--strictPort"];
+
+const server = spawn("npx", serverArgs, {
+  cwd: REPO_DIR,
+  env: { ...process.env, PATH: `/usr/local/bin:${process.env.PATH}` },
+  stdio: ["ignore", "pipe", "pipe"],
+});
 
 await new Promise((resolve, reject) => {
-  const timer = setTimeout(() => reject(new Error("Vite preview timeout")), 15000);
+  const timer = setTimeout(() => reject(new Error("Static server timeout")), 25000);
   server.stdout.on("data", (d) => {
-    if (d.toString().includes("4185")) {
+    const text = d.toString();
+    if (text.includes("4185") || text.includes("Accepting connections")) {
       clearTimeout(timer);
       resolve();
     }
@@ -108,7 +110,12 @@ try {
   });
   assert.ok(canvasInfo && canvasInfo.width > 400, `Expected canvas, got ${JSON.stringify(canvasInfo)}`);
   assert.ok(Math.abs(canvasInfo.ratio - 4 / 3) < 0.05, `Expected 4:3 ratio, got ${canvasInfo.ratio}`);
-  console.log("1. Booted Turbo C++ 1.01 IDE (4:3 canvas):", canvasInfo);
+
+  const footerText = await page.locator(".app-footer").textContent();
+  assert.match(footerText ?? "", /Borland Turbo C\+\+ 1\.01.*Antique Software.*Not affiliated with Embarcadero/i);
+  const footerHref = await page.locator(".app-footer a").getAttribute("href");
+  assert.ok(footerHref && footerHref.includes("21751"), `Expected footer link to EDN 21751, got ${footerHref}`);
+  console.log("1. Booted Turbo C++ 1.01 IDE (4:3 canvas + footer):", canvasInfo);
 
   // 2. HELLO.C: F3 open, F9 compile, Ctrl+F9 run, Alt+F5 user screen
   await openFileInIde(page, "HELLO.C");

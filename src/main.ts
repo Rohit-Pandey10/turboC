@@ -28,9 +28,10 @@ const loaderProgressTrack = retroLoader.querySelector<HTMLElement>(".retro-progr
 const byoScreen = byId<HTMLElement>("byo-screen");
 const byoTitle = byId<HTMLHeadingElement>("byo-title");
 const byoDesc = byId<HTMLParagraphElement>("byo-desc");
+const bundleRetryRow = byId<HTMLDivElement>("bundle-retry-row");
+const btnRetryBundle = byId<HTMLButtonElement>("btn-retry-bundle");
 const byoDropzone = byId<HTMLLabelElement>("byo-dropzone");
 const byoZipInput = byId<HTMLInputElement>("byo-zip-input");
-const byoCliHelp = byId<HTMLDivElement>("byo-cli-help");
 const byoError = byId<HTMLParagraphElement>("byo-error");
 
 const uploadSourceInput = byId<HTMLInputElement>("upload-source-input");
@@ -99,19 +100,20 @@ function handleStatus(status: RunnerStatus): void {
     byoError.hidden = true;
     setEmulatorActionButtonsEnabled(false);
 
-      if (status.phase === "byo-required") {
-        byoTitle.textContent = `Load Your ${ACTIVE_PROFILE.label} Archive`;
-        byoDesc.innerHTML =
-          `<code>BYO_TURBO_C</code> mode is enabled. Drop your local ${ACTIVE_PROFILE.label} <code>.zip</code> below. ` +
-          `It is stored locally in IndexedDB and never sent to a server.`;
-        byoCliHelp.hidden = true;
-      } else {
-        byoTitle.textContent = `${ACTIVE_PROFILE.label} Bundle Not Built Yet`;
-        byoDesc.innerHTML =
-          `Build the bundle with <code>npm run build:bundle</code> after placing your ${ACTIVE_PROFILE.label} ` +
-          `files in <code>tc-source/</code>, or load a local <code>.zip</code> below.`;
-        byoCliHelp.hidden = false;
-      }
+    if (status.phase === "byo-required") {
+      byoTitle.textContent = `Load Your ${ACTIVE_PROFILE.label} Archive`;
+      byoDesc.innerHTML =
+        `<code>BYO_TURBO_C</code> mode is enabled. Drop your local ${ACTIVE_PROFILE.label} <code>.zip</code> below. ` +
+        `It is stored locally in IndexedDB and never sent to a server.`;
+      bundleRetryRow.hidden = true;
+      return;
+    }
+
+    byoTitle.textContent = `Could Not Load ${ACTIVE_PROFILE.label} Bundle`;
+    byoDesc.innerHTML =
+      `Failed to fetch or verify <code>${ACTIVE_PROFILE.bundleUrl}</code>. ` +
+      `Click <strong>Retry Loading Bundle</strong> below, or optionally load a local <code>.zip</code> archive.`;
+    bundleRetryRow.hidden = false;
     return;
   }
 
@@ -512,6 +514,11 @@ async function handleByoZip(file: File): Promise<void> {
     byoError.hidden = false;
   }
 }
+
+btnRetryBundle.addEventListener("click", () => {
+  btnRetryBundle.blur();
+  void runner.boot();
+});
 
 byoZipInput.addEventListener("change", () => {
   const file = byoZipInput.files?.[0];
