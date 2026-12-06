@@ -1,0 +1,16 @@
+{
+  "name": "Turbo C Online - Borland Turbo C++ 1.01",
+  "short_name": "Turbo C++ 1.01",
+  "description": "Run real Borland Turbo C++ 1.01 online directly in your browser with C/C++, BGI graphics.h, and conio.h.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#0000aa",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}

@@ -124,7 +124,7 @@ async function assertLayoutClean(page, label, isMobile = false) {
     };
   }, isMobile);
 
-  assert.equal(layout.title, "Turbo C++ 1.01 in your browser");
+  assert.equal(layout.title, "Turbo C Online - Real Borland Turbo C++ 1.01 IDE in Browser");
   assert.equal(layout.hasDot, false, `${label}: must not have status dot`);
   assert.equal(layout.hasWorkChip, false, `${label}: must not have C:\\WORK chip in topbar`);
   assert.ok(layout.fontLoaded, `${label}: Px437 IBM VGA 8x16 font must load`);
@@ -519,6 +519,49 @@ try {
     }
     await ctx.close();
   }
+
+  // 6. Verify SEO metadata, JSON-LD, static files, and /guide.html (desktop + mobile)
+  const seoCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const seoPage = await seoCtx.newPage();
+  attachObservers(seoPage);
+  await seoPage.addInitScript(() => {
+    window.addEventListener("securitypolicyviolation", (e) => {
+      console.error(`CSP_VIOLATION:${e.violatedDirective}:${e.blockedURI}`);
+    });
+  });
+
+  await seoPage.goto("http://127.0.0.1:4190/", { waitUntil: "networkidle" });
+  await seoPage.waitForSelector('#app[data-status="running"]', { timeout: 30000 });
+  const seoCheck = await seoPage.evaluate(() => {
+    const desc = document.querySelector('meta[name="description"]')?.getAttribute("content") ?? "";
+    const ogImg = document.querySelector('meta[property="og:image"]')?.getAttribute("content") ?? "";
+    const ldRaw = document.querySelector('script[type="application/ld+json"]')?.textContent ?? "";
+    const ld = JSON.parse(ldRaw);
+    const guideLink = document.querySelector('.app-footer a[href="/guide.html"]');
+    return { desc, ogImg, ldGraphLen: ld["@graph"]?.length ?? 0, hasGuideLink: Boolean(guideLink) };
+  });
+  assert.ok(seoCheck.desc.toLowerCase().includes("turbo c++ 1.01"));
+  assert.ok(seoCheck.ogImg.endsWith("/og-image.png"));
+  assert.equal(seoCheck.ldGraphLen, 2);
+  assert.equal(seoCheck.hasGuideLink, true);
+
+  for (const staticPath of ["/robots.txt", "/sitemap.xml", "/site.webmanifest", "/og-image.png", "/icon-192.png"]) {
+    const res = await seoPage.request.get(`http://127.0.0.1:4190${staticPath}`);
+    assert.equal(res.status(), 200, `Expected 200 for ${staticPath}`);
+  }
+
+  const guidePage = await seoCtx.newPage();
+  attachObservers(guidePage);
+  await guidePage.goto("http://127.0.0.1:4190/guide.html", { waitUntil: "networkidle" });
+  const guideH1 = await guidePage.locator("h1").textContent();
+  assert.match(guideH1 ?? "", /Turbo C Online/i);
+  const guideOverflowDesktop = await guidePage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  assert.equal(guideOverflowDesktop, false);
+  await guidePage.setViewportSize({ width: 390, height: 844 });
+  const guideOverflowMobile = await guidePage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  assert.equal(guideOverflowMobile, false);
+  await seoCtx.close();
+  console.log("6. SEO metadata, JSON-LD, sitemap/robots/OG assets, and /guide.html verified.");
 
   assert.deepEqual(cspViolations, [], `CSP violations: ${cspViolations}`);
   assert.deepEqual(externalRequests, [], `External requests: ${externalRequests}`);

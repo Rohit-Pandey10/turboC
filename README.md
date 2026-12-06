@@ -51,6 +51,7 @@ npx serve dist
    - **Framework Preset:** `Vite`
    - **Build Command:** `npm run build`
    - **Output Directory:** `dist`
+   - Optional: set `VITE_SITE_URL` (e.g. `https://your-domain.com`) for custom-domain `<link rel="canonical">`, `robots.txt`, and `sitemap.xml` URLs (otherwise Vercel's `VERCEL_PROJECT_PRODUCTION_URL` is used automatically).
 3. Click **Deploy**.
 
 ### Cross-Origin Isolation (COOP / COEP)

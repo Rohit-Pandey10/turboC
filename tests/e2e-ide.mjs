@@ -184,7 +184,7 @@ try {
 
   const footerText = await page.locator(".app-footer").textContent();
   assert.match(footerText ?? "", /Borland Turbo C\+\+ 1\.01.*Antique Software.*Not affiliated with Embarcadero/i);
-  const footerHref = await page.locator(".app-footer a").getAttribute("href");
+  const footerHref = await page.locator(".app-footer a", { hasText: "Source" }).getAttribute("href");
   assert.ok(footerHref && footerHref.includes("21751"), `Expected footer link to EDN 21751, got ${footerHref}`);
   console.log("1. Booted Turbo C++ 1.01 IDE (4:3 canvas + footer):", canvasInfo);
 

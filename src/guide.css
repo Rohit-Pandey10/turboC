@@ -1,0 +1,217 @@
+@font-face {
+  font-family: "Px437 IBM VGA 8x16";
+  src: url("/fonts/Px437_IBM_VGA_8x16.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+:root {
+  --vga-black: #000000;
+  --vga-blue: #0000aa;
+  --vga-cyan: #00aaaa;
+  --vga-red: #aa0000;
+  --vga-grey: #aaaaaa;
+  --vga-dark-grey: #555555;
+  --vga-bright-red: #ff5555;
+  --vga-yellow: #ffff55;
+  --vga-white: #ffffff;
+  --font-vga: "Px437 IBM VGA 8x16", monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  border-radius: 0;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--vga-blue);
+  color: var(--vga-white);
+  font-family: var(--font-vga);
+  font-size: 16px;
+  line-height: 1.4;
+  font-smooth: never;
+  -webkit-font-smoothing: none;
+  font-synthesis: none;
+}
+
+.guide-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 12px;
+  background: var(--vga-grey);
+  color: var(--vga-black);
+  border-bottom: 2px solid var(--vga-black);
+}
+
+.guide-topbar a {
+  color: var(--vga-black);
+  text-decoration: none;
+  padding: 0 6px;
+}
+
+.guide-topbar a:hover,
+.guide-topbar a:focus-visible {
+  background: var(--vga-black);
+  color: var(--vga-grey);
+  outline: none;
+}
+
+.hk {
+  color: var(--vga-red);
+}
+
+.guide-topbar a:hover .hk,
+.guide-topbar a:focus-visible .hk {
+  color: var(--vga-bright-red);
+}
+
+.guide-wrap {
+  max-width: 920px;
+  margin: 24px auto 40px;
+  padding: 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.dos-panel {
+  background: var(--vga-grey);
+  color: var(--vga-black);
+  padding: 4px;
+  box-shadow: 16px 16px 0 var(--vga-black);
+}
+
+.dos-panel-frame {
+  border: 3px double var(--vga-white);
+  padding: 16px 20px;
+}
+
+h1,
+h2 {
+  margin: 0 0 12px;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+h1 {
+  font-size: 32px;
+  color: var(--vga-blue);
+}
+
+h2 {
+  font-size: 16px;
+  background: var(--vga-black);
+  color: var(--vga-yellow);
+  padding: 4px 8px;
+}
+
+p,
+ul,
+ol {
+  margin: 0 0 12px;
+}
+
+ul,
+ol {
+  padding-left: 24px;
+}
+
+li {
+  margin-bottom: 6px;
+}
+
+.cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.dos-link-btn {
+  display: inline-block;
+  background: var(--vga-cyan);
+  color: var(--vga-black);
+  border: 2px solid var(--vga-black);
+  padding: 6px 14px;
+  text-decoration: none;
+  box-shadow: 8px 8px 0 var(--vga-black);
+}
+
+.dos-link-btn:hover,
+.dos-link-btn:focus-visible {
+  background: var(--vga-black);
+  color: var(--vga-yellow);
+  outline: none;
+}
+
+pre {
+  margin: 0 0 12px;
+  padding: 12px;
+  background: var(--vga-blue);
+  color: var(--vga-yellow);
+  border: 2px solid var(--vga-black);
+  overflow-x: auto;
+  font-family: var(--font-vga);
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+code {
+  font-family: var(--font-vga);
+  background: var(--vga-black);
+  color: var(--vga-yellow);
+  padding: 0 4px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 8px;
+}
+
+th,
+td {
+  border: 1px solid var(--vga-black);
+  padding: 6px 8px;
+  text-align: left;
+}
+
+th {
+  background: var(--vga-black);
+  color: var(--vga-grey);
+  font-weight: 400;
+}
+
+.guide-footer {
+  padding: 4px 12px;
+  background: var(--vga-grey);
+  color: var(--vga-black);
+  border-top: 2px solid var(--vga-black);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.guide-footer a {
+  color: var(--vga-blue);
+  text-decoration: none;
+}
+
+.guide-footer a:hover,
+.guide-footer a:focus-visible {
+  background: var(--vga-black);
+  color: var(--vga-grey);
+  outline: none;
+}

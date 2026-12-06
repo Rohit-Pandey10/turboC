@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Turbo C Online Guide - Shortcuts, graphics.h &amp; Mac Setup | Turbo C++ 1.01</title>
+    <meta
+      name="description"
+      content="Complete guide to running Borland Turbo C++ 1.01 online in your browser: keyboard shortcuts (F9, Ctrl+F9, Alt+F5), BGI graphics.h, conio.h, macOS &amp; Chromebook setup, and C:\WORK saving."
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta name="theme-color" content="#0000aa" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Turbo C Online Guide - Shortcuts, graphics.h &amp; Mac Setup" />
+    <meta
+      property="og:description"
+      content="Compile and run C/C++ with Borland Turbo C++ 1.01 online. Includes BGI graphics.h examples, macOS/Chromebook tips, and full shortcut reference."
+    />
+    <meta property="og:image" content="%SITE_ORIGIN%/og-image.png" />
+    <meta property="og:url" content="%SITE_ORIGIN%/guide.html" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Turbo C Online Guide - Borland Turbo C++ 1.01" />
+    <meta
+      name="twitter:description"
+      content="Learn how to use Borland Turbo C++ 1.01 online in any browser with graphics.h, conio.h, and C:\WORK saving."
+    />
+    <meta name="twitter:image" content="%SITE_ORIGIN%/og-image.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%230000aa'/%3E%3Crect x='5' y='3' width='6' height='2' fill='%23ffff55'/%3E%3Crect x='10' y='4' width='2' height='2' fill='%23ffff55'/%3E%3Crect x='4' y='4' width='2' height='8' fill='%23ffff55'/%3E%3Crect x='10' y='10' width='2' height='2' fill='%23ffff55'/%3E%3Crect x='5' y='11' width='6' height='2' fill='%23ffff55'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/src/guide.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebPage",
+            "name": "Turbo C Online Guide - Shortcuts, graphics.h & Mac Setup",
+            "description": "Documentation for running Borland Turbo C++ 1.01 online in your web browser.",
+            "url": "%SITE_ORIGIN%/guide.html",
+            "isPartOf": {
+              "@type": "WebSite",
+              "name": "Turbo C Online",
+              "url": "%SITE_ORIGIN%/"
+            }
+          },
+          {
+            "@type": "HowTo",
+            "name": "How to compile and run a C program in Turbo C online",
+            "step": [
+              {
+                "@type": "HowToStep",
+                "name": "Open or create a C file",
+                "text": "Press F3 in the Turbo C++ 1.01 IDE and select HELLO.C or enter a new filename in C:\\WORK."
+              },
+              {
+                "@type": "HowToStep",
+                "name": "Compile with F9",
+                "text": "Press F9 to compile and link your C or C++ program."
+              },
+              {
+                "@type": "HowToStep",
+                "name": "Run with Ctrl+F9",
+                "text": "Press Ctrl+F9 to execute the program and Alt+F5 to view the DOS user output screen."
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header class="guide-topbar">
+      <span>TURBO C++ 1.01 ONLINE - GUIDE</span>
+      <nav aria-label="Guide navigation">
+        <a href="/"><span class="hk">O</span>pen IDE</a>
+        <a href="#shortcuts"><span class="hk">S</span>hortcuts</a>
+        <a href="#graphics"><span class="hk">G</span>raphics.h</a>
+        <a href="#mac"><span class="hk">M</span>ac &amp; Chromebook</a>
+        <a href="#faq"><span class="hk">F</span>AQ</a>
+      </nav>
+    </header>
+
+    <main class="guide-wrap">
+      <section class="dos-panel">
+        <div class="dos-panel-frame">
+          <h1>Turbo C Online - Borland Turbo C++ 1.01 Guide</h1>
+          <p>
+            Run the authentic <strong>Borland Turbo C++ 1.01</strong> DOS compiler and IDE directly
+            inside your browser via WebAssembly (<code>js-dos</code> / <code>wdosbox</code>). No
+            installer, no server upload, and no DOSBox setup required.
+          </p>
+          <p>
+            Works on Windows, macOS (Intel &amp; Apple Silicon), Linux, Chromebook, and mobile
+            browsers with <code>stdio.h</code>, <code>conio.h</code>, <code>iostream.h</code>, and
+            real BGI <code>graphics.h</code>.
+          </p>
+          <div class="cta-row">
+            <a href="/" class="dos-link-btn">Launch Turbo C++ 1.01 Online</a>
+          </div>
+        </div>
+      </section>
+
+      <section id="quickstart" class="dos-panel">
+        <div class="dos-panel-frame">
+          <h2>Quick Start: Compile &amp; Run C/C++ Online</h2>
+          <ol>
+            <li>Open the IDE and press <code>F3</code> to open a preloaded sample (<code>HELLO.C</code>, <code>CONIO.C</code>, <code>GRAPHICS.C</code>, <code>CPP_DEMO.CPP</code>, or <code>ERRORS.C</code>) or type a new filename.</li>
+            <li>Press <code>F2</code> to save changes inside <code>C:\WORK</code> (stored automatically in your browser's IndexedDB).</li>
+            <li>Press <code>F9</code> to compile and link, or <code>Ctrl+F9</code> to compile and run immediately.</li>
+            <li>Press <code>Alt+F5</code> at any time to switch back to the DOS User Screen and inspect program output.</li>
+          </ol>
+        </div>
+      </section>
+
+      <section id="graphics" class="dos-panel">
+        <div class="dos-panel-frame">
+          <h2>Using BGI graphics.h and conio.h Online</h2>
+          <p>
+            The virtual <code>C:\TC\BGI</code> folder includes <code>EGAVGA.BGI</code> and Borland
+            vector fonts (<code>TRIP.CHR</code>, <code>LITT.CHR</code>, <code>SANS.CHR</code>,
+            <code>GOTH.CHR</code>), and graphics linking is pre-enabled in <code>TCCONFIG.TC</code>.
+          </p>
+          <pre>#include &lt;graphics.h&gt;
+#include &lt;conio.h&gt;
+
+int main(void) {
+    int gd = DETECT, gm;
+    initgraph(&amp;gd, &amp;gm, "C:\\TC\\BGI");
+    circle(320, 240, 100);
+    getch();
+    closegraph();
+    return 0;
+}</pre>
+        </div>
+      </section>
+
+      <section id="mac" class="dos-panel">
+        <div class="dos-panel-frame">
+          <h2>Running Turbo C Online on macOS, Chromebook, and Mobile</h2>
+          <ul>
+            <li><strong>macOS keyboards:</strong> Use <code>Option</code> as <code>Alt</code> (e.g. <code>Option+F</code> for File, <code>Option+F5</code> for User Screen, <code>Option+X</code> to Exit) and <code>Fn+Backspace</code> for forward <code>Delete</code>.</li>
+            <li><strong>Browser-reserved shortcuts:</strong> Outside Fullscreen, browsers intercept <code>Ctrl+W</code>, <code>Ctrl+T</code>, <code>Ctrl+N</code>, and <code>Cmd+*</code>. Click <strong>Fullscreen</strong> in the top bar so Chromium Keyboard Lock forwards <code>Ctrl+W</code> and <code>Esc</code> to Turbo C++.</li>
+            <li><strong>Touch devices:</strong> An on-screen key bar with sticky <code>Ctrl</code> / <code>Alt</code>, arrows, and <code>F1</code>-<code>F10</code> appears automatically on touch screens and can be toggled in the <strong>Keys</strong> dialog.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="shortcuts" class="dos-panel">
+        <div class="dos-panel-frame">
+          <h2>Turbo C++ 1.01 Keyboard Shortcuts</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Shortcut</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>F1</code></td><td>Context help (<code>TCHELP.TCH</code>)</td></tr>
+              <tr><td><code>F2</code></td><td>Save current file in <code>C:\WORK</code></td></tr>
+              <tr><td><code>F3</code></td><td>Open file dialog</td></tr>
+              <tr><td><code>F9</code></td><td>Compile / Make executable</td></tr>
+              <tr><td><code>Ctrl+F9</code></td><td>Compile, link, and run</td></tr>
+              <tr><td><code>Alt+F5</code></td><td>Toggle DOS User Output Screen</td></tr>
+              <tr><td><code>Alt+F3</code></td><td>Close active editor window</td></tr>
+              <tr><td><code>F10</code> / <code>Alt+F</code></td><td>Activate IDE menu bar / File menu</td></tr>
+              <tr><td><code>Shift+Arrows</code></td><td>Select text (<code>Ctrl+Ins</code> copy, <code>Shift+Ins</code> paste)</td></tr>
+              <tr><td><code>Alt+X</code></td><td>Exit Turbo C++</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="faq" class="dos-panel">
+        <div class="dos-panel-frame">
+          <h2>Frequently Asked Questions</h2>
+          <p><strong>Is this a real Borland Turbo C++ compiler or a mockup?</strong><br />
+          It runs the real 16-bit Borland Turbo C++ 1.01 Antique Software release (<code>TC.EXE</code>, <code>TCC.EXE</code>, <code>TLINK.EXE</code>) inside DOSBox compiled to WebAssembly.</p>
+          <p><strong>Where are my C and C++ files saved?</strong><br />
+          Files in <code>C:\WORK</code> persist locally in your browser's IndexedDB. Use <strong>Upload</strong>, <strong>Download</strong> (single file or <code>.zip</code>), or <strong>Share</strong> for URL links.</p>
+          <p><strong>What if a program enters an infinite loop?</strong><br />
+          Click <strong>Restart</strong> in the top bar at any time to terminate the DOSBox Web Worker and reboot cleanly while keeping saved <code>C:\WORK</code> files.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="guide-footer">
+      <span>
+        Borland Turbo C++ 1.01, free Antique Software release. Not affiliated with Embarcadero.
+        <a href="/">[Open IDE]</a>
+        <a
+          href="https://web.archive.org/web/20100305223502/http://edn.embarcadero.com/article/21751"
+          target="_blank"
+          rel="noopener noreferrer"
+        >[Source]</a>
+      </span>
+      <span>Font: Px437 IBM VGA (CC BY-SA 4.0)</span>
+    </footer>
+  </body>
+</html>
