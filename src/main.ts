@@ -97,6 +97,11 @@ const loaderMessage = byId<HTMLParagraphElement>("loader-message");
 const loaderBar = byId<HTMLParagraphElement>("loader-bar");
 const loaderDetail = byId<HTMLParagraphElement>("loader-detail");
 
+const bootErrorScreen = byId<HTMLElement>("boot-error-screen");
+const bootErrorMessage = byId<HTMLParagraphElement>("boot-error-message");
+const bootErrorDetail = byId<HTMLParagraphElement>("boot-error-detail");
+const btnRetryBoot = byId<HTMLButtonElement>("btn-retry-boot");
+
 const byoScreen = byId<HTMLElement>("byo-screen");
 const byoTitle = byId<HTMLHeadingElement>("byo-title");
 const byoDesc = byId<HTMLParagraphElement>("byo-desc");
@@ -182,7 +187,11 @@ function updateCrtFrameSize(): void {
     return;
   }
   const rect = crtSlot.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) return;
+  if (rect.width < 4 || rect.height < 3) {
+    crtFrame.style.width = "";
+    crtFrame.style.height = "";
+    return;
+  }
   const unit = Math.floor(Math.min(rect.width / 4, rect.height / 3));
   if (unit > 0) {
     crtFrame.style.width = `${unit * 4}px`;
@@ -199,6 +208,7 @@ function handleStatus(status: RunnerStatus): void {
   if (status.phase === "loading") {
     appShell.dataset.status = "loading";
     retroLoader.hidden = false;
+    bootErrorScreen.hidden = true;
     byoScreen.hidden = true;
     loaderMessage.textContent = status.message;
     loaderDetail.textContent = status.detail ?? "";
@@ -212,6 +222,7 @@ function handleStatus(status: RunnerStatus): void {
   if (status.phase === "byo-required" || status.phase === "missing-bundle") {
     appShell.dataset.status = "byo";
     retroLoader.hidden = true;
+    bootErrorScreen.hidden = true;
     byoScreen.hidden = false;
     byoError.hidden = true;
     setEmulatorActionButtonsEnabled(false);
@@ -227,7 +238,7 @@ function handleStatus(status: RunnerStatus): void {
 
     byoTitle.textContent = `Could Not Load ${ACTIVE_PROFILE.label} Bundle`;
     byoDesc.textContent =
-      `Failed to fetch or verify ${ACTIVE_PROFILE.bundleUrl}. ` +
+      (status.detail ? `${status.detail} ` : `Failed to fetch or verify ${ACTIVE_PROFILE.bundleUrl}. `) +
       `Click Retry Loading Bundle below, or load a local .zip archive.`;
     bundleRetryRow.hidden = false;
     return;
@@ -236,6 +247,7 @@ function handleStatus(status: RunnerStatus): void {
   if (status.phase === "running") {
     appShell.dataset.status = "running";
     retroLoader.hidden = true;
+    bootErrorScreen.hidden = true;
     byoScreen.hidden = true;
     setEmulatorActionButtonsEnabled(true);
     updateCrtFrameSize();
@@ -245,13 +257,13 @@ function handleStatus(status: RunnerStatus): void {
 
   if (status.phase === "error") {
     appShell.dataset.status = "error";
-    retroLoader.hidden = false;
+    retroLoader.hidden = true;
     byoScreen.hidden = true;
-    loaderMessage.textContent = status.message;
-    loaderBar.textContent = renderAsciiProgressBar(0);
-    loaderBar.setAttribute("aria-valuenow", "0");
-    loaderDetail.textContent = status.detail ?? "Check console for details.";
+    bootErrorScreen.hidden = false;
+    bootErrorMessage.textContent = status.message;
+    bootErrorDetail.textContent = status.detail ?? "Check browser console for details.";
     setEmulatorActionButtonsEnabled(false);
+    btnRetryBoot.focus({ preventScroll: true });
   }
 }
 
@@ -1089,6 +1101,11 @@ btnFullscreen.addEventListener("click", (e) => {
 
 btnRetryBundle.addEventListener("click", () => {
   btnRetryBundle.blur();
+  void runner.boot();
+});
+
+btnRetryBoot.addEventListener("click", () => {
+  btnRetryBoot.blur();
   void runner.boot();
 });
 

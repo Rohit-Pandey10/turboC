@@ -186,54 +186,74 @@
                 </div>
               </div>
             </div>
-
-            <!-- Text-mode boot loading screen -->
-            <section id="retro-loader" class="stage-overlay retro-loader" aria-live="polite">
-              <div class="boot-screen">
-                <p id="loader-message" class="boot-line">Loading Turbo C++ 1.01...</p>
-                <p
-                  id="loader-bar"
-                  class="boot-bar"
-                  role="progressbar"
-                  aria-valuemin="0"
-                  aria-valuemax="100"
-                  aria-valuenow="10"
-                >[███░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  10%</p>
-                <p id="loader-detail" class="boot-detail">Initializing runtime</p>
-              </div>
-            </section>
-
-            <!-- Bundle error / BYO fallback overlay -->
-            <section id="byo-screen" class="stage-overlay byo-screen" hidden>
-              <div class="dos-window dos-dialog-md">
-                <div class="dos-window-frame">
-                  <div class="dos-titlebar">
-                    <span class="dos-titlebar-spacer" aria-hidden="true"></span>
-                    <h1 id="byo-title" class="dos-titlebar-text">Supply Turbo C++ Archive</h1>
-                    <span class="dos-titlebar-spacer" aria-hidden="true"></span>
-                  </div>
-                  <div class="dos-window-body">
-                    <p id="byo-desc" class="dos-copy"></p>
-
-                    <div id="bundle-retry-row" class="bundle-retry-row" hidden>
-                      <button id="btn-retry-bundle" type="button" class="dos-btn">
-                        Retry Loading Bundle
-                      </button>
-                    </div>
-
-                    <label id="byo-dropzone" class="byo-dropzone" for="byo-zip-input">
-                      <input id="byo-zip-input" type="file" accept=".zip,.jsdos" hidden />
-                      <span class="byo-drop-label">Drop Turbo C++ .zip here, or click to browse</span>
-                      <span class="byo-drop-sub">Expects BIN/TC.EXE, INCLUDE/, LIB/, BGI/</span>
-                    </label>
-
-                    <p id="byo-error" class="dos-error-box" hidden></p>
-                  </div>
-                </div>
-              </div>
-            </section>
           </div>
         </div>
+
+        <!-- Text-mode boot loading screen -->
+        <section id="retro-loader" class="stage-overlay retro-loader" aria-live="polite">
+          <div class="boot-screen">
+            <p id="loader-message" class="boot-line">Loading Turbo C++ 1.01...</p>
+            <p
+              id="loader-bar"
+              class="boot-bar"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="10"
+            >[███░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  10%</p>
+            <p id="loader-detail" class="boot-detail">Initializing runtime</p>
+          </div>
+        </section>
+
+        <!-- Boot failure DOS error dialog -->
+        <section id="boot-error-screen" class="stage-overlay boot-error-screen" role="alert" hidden>
+          <div class="dos-window dos-dialog-md">
+            <div class="dos-window-frame">
+              <div class="dos-titlebar dos-titlebar-warn">
+                <span class="dos-titlebar-spacer" aria-hidden="true"></span>
+                <h1 class="dos-titlebar-text">Boot Error</h1>
+                <span class="dos-titlebar-spacer" aria-hidden="true"></span>
+              </div>
+              <div class="dos-window-body">
+                <p id="boot-error-message" class="dos-copy"></p>
+                <p id="boot-error-detail" class="dos-error-box"></p>
+                <div class="modal-actions">
+                  <button id="btn-retry-boot" type="button" class="dos-btn">Retry</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Bundle error / BYO fallback overlay -->
+        <section id="byo-screen" class="stage-overlay byo-screen" hidden>
+          <div class="dos-window dos-dialog-md">
+            <div class="dos-window-frame">
+              <div class="dos-titlebar">
+                <span class="dos-titlebar-spacer" aria-hidden="true"></span>
+                <h1 id="byo-title" class="dos-titlebar-text">Supply Turbo C++ Archive</h1>
+                <span class="dos-titlebar-spacer" aria-hidden="true"></span>
+              </div>
+              <div class="dos-window-body">
+                <p id="byo-desc" class="dos-copy"></p>
+
+                <div id="bundle-retry-row" class="bundle-retry-row" hidden>
+                  <button id="btn-retry-bundle" type="button" class="dos-btn">
+                    Retry Loading Bundle
+                  </button>
+                </div>
+
+                <label id="byo-dropzone" class="byo-dropzone" for="byo-zip-input">
+                  <input id="byo-zip-input" type="file" accept=".zip,.jsdos" hidden />
+                  <span class="byo-drop-label">Drop Turbo C++ .zip here, or click to browse</span>
+                  <span class="byo-drop-sub">Expects BIN/TC.EXE, INCLUDE/, LIB/, BGI/</span>
+                </label>
+
+                <p id="byo-error" class="dos-error-box" hidden></p>
+              </div>
+            </div>
+          </div>
+        </section>
 
         <!-- Floating DOS-style alert / share banners (never alter outer chrome bars) -->
         <div id="shared-banner" class="dos-float-wrap" role="status" hidden>

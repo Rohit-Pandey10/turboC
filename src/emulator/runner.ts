@@ -58,6 +58,23 @@ export interface WorkFileEntry {
 
 export const AUTO_PAUSE_DELAY_MS = 10_000;
 export const STUCK_TIMEOUT_MS = 20_000;
+export const BOOT_WATCHDOG_MS = 20_000;
+
+function frameHasVisiblePixels(rgb: Uint8Array | null, rgba: Uint8Array | null): boolean {
+  const frame = rgb ?? rgba;
+  if (!frame || frame.length < 3) return false;
+  const channels = rgb ? 3 : 4;
+  const pixelCount = Math.floor(frame.length / channels);
+  if (pixelCount <= 0) return false;
+  const stride = Math.max(1, Math.floor(pixelCount / 600));
+  for (let p = 0; p < pixelCount; p += stride) {
+    const idx = p * channels;
+    if ((frame[idx] | frame[idx + 1] | frame[idx + 2]) !== 0) {
+      return true;
+    }
+  }
+  return false;
+}
 
 const SOURCE_EXTS = new Set([".C", ".CPP", ".H", ".HPP", ".TXT"]);
 const ASSET_SUFFIX = `?v=${typeof __JSDOS_ASSET_TAG__ !== "undefined" ? __JSDOS_ASSET_TAG__ : "dev"}`;
@@ -209,6 +226,7 @@ export class TurboCRunner {
 
   private autosaveTimer: number | null = null;
   private watchdogTimer: number | null = null;
+  private bootWatchdogTimer: number | null = null;
   private idlePauseTimer: number | null = null;
   private saveInFlight: Promise<boolean> | null = null;
 
@@ -223,6 +241,9 @@ export class TurboCRunner {
   private pingInFlight = false;
   private stuckBannerShown = false;
   private isDisposed = false;
+  private hasRenderedFirstFrame = false;
+  private bootStageLabel = "Initializing runtime";
+  private bootAttemptId = 0;
   private activePointerButtons = new Set<number>();
 
   constructor(stageEl: HTMLElement, callbacks: RunnerCallbacks) {
@@ -484,7 +505,44 @@ export class TurboCRunner {
     }
   }
 
+  private beginBootWatchdog(stageLabel: string): number {
+    this.clearBootWatchdog();
+    this.hasRenderedFirstFrame = false;
+    this.bootStageLabel = stageLabel;
+    const attemptId = ++this.bootAttemptId;
+    let visibleElapsedMs = 0;
+    this.bootWatchdogTimer = window.setInterval(() => {
+      if (this.isDisposed || this.bootAttemptId !== attemptId || this.hasRenderedFirstFrame) {
+        this.clearBootWatchdog();
+        return;
+      }
+      if (document.visibilityState !== "visible") {
+        return;
+      }
+      visibleElapsedMs += 1000;
+      if (visibleElapsedMs >= BOOT_WATCHDOG_MS) {
+        const lastStage = this.bootStageLabel;
+        this.clearBootWatchdog();
+        void this.stopEmulator(true);
+        this.cb.onStatus({
+          phase: "error",
+          message: `${ACTIVE_PROFILE.label} did not render a frame within 20 seconds.`,
+          detail: `Boot timed out at stage: ${lastStage}.`,
+        });
+      }
+    }, 1000);
+    return attemptId;
+  }
+
+  private clearBootWatchdog(): void {
+    if (this.bootWatchdogTimer !== null) {
+      window.clearInterval(this.bootWatchdogTimer);
+      this.bootWatchdogTimer = null;
+    }
+  }
+
   async boot(): Promise<void> {
+    const attemptId = this.beginBootWatchdog("Loading js-dos v8 engine");
     this.cb.onStatus({
       phase: "loading",
       message: `Loading ${ACTIVE_PROFILE.label} runtime...`,
@@ -494,6 +552,7 @@ export class TurboCRunner {
     try {
       await loadJsDosRuntime();
     } catch (err) {
+      this.clearBootWatchdog();
       this.cb.onStatus({
         phase: "error",
         message: "Failed to load js-dos v8 engine",
@@ -502,6 +561,9 @@ export class TurboCRunner {
       return;
     }
 
+    if (this.isDisposed || this.bootAttemptId !== attemptId) return;
+
+    this.bootStageLabel = "Checking local IndexedDB storage";
     let bundleBytes: Uint8Array | null = null;
     let storedByo: Uint8Array | null = null;
     try {
@@ -511,8 +573,11 @@ export class TurboCRunner {
       this.cb.onPersistenceNotice?.("Browser storage unavailable - changes won't be saved.");
     }
 
+    if (this.isDisposed || this.bootAttemptId !== attemptId) return;
+
     if (BYO_TURBO_C) {
       if (!storedByo) {
+        this.clearBootWatchdog();
         this.cb.onStatus({
           phase: "byo-required",
           message: `Upload your ${ACTIVE_PROFILE.label} .zip archive`,
@@ -522,12 +587,14 @@ export class TurboCRunner {
       }
       bundleBytes = storedByo;
     } else {
+      this.bootStageLabel = `Fetching ${ACTIVE_PROFILE.bundleFile}`;
       this.cb.onStatus({
         phase: "loading",
         message: `Fetching ${ACTIVE_PROFILE.bundleFile}...`,
         percent: 25,
       });
 
+      let fetchErrorDetail: string | null = null;
       try {
         bundleBytes = await fetchBundleWithProgress(
           `${ACTIVE_PROFILE.bundleUrl}${BUNDLE_SUFFIX}`,
@@ -544,24 +611,40 @@ export class TurboCRunner {
         );
       } catch (err) {
         console.warn("[bundle] Fetch failed:", err);
+        fetchErrorDetail = err instanceof Error ? err.message : String(err);
         bundleBytes = null;
       }
+
+      if (this.isDisposed || this.bootAttemptId !== attemptId) return;
 
       if (!bundleBytes && storedByo) {
         bundleBytes = storedByo;
       }
 
       if (!bundleBytes) {
+        this.clearBootWatchdog();
         this.cb.onStatus({
           phase: "missing-bundle",
           message: `Failed to load ${ACTIVE_PROFILE.label} bundle`,
-          detail: `Could not fetch or verify ${ACTIVE_PROFILE.bundleUrl}.`,
+          detail: fetchErrorDetail
+            ? `Could not fetch ${ACTIVE_PROFILE.bundleUrl}: ${fetchErrorDetail}`
+            : `Could not fetch or verify ${ACTIVE_PROFILE.bundleUrl}.`,
         });
         return;
       }
     }
 
-    await this.launchBundle(bundleBytes);
+    try {
+      await this.launchBundle(bundleBytes);
+    } catch (err) {
+      this.clearBootWatchdog();
+      await this.stopEmulator(true).catch(() => {});
+      this.cb.onStatus({
+        phase: "error",
+        message: `Failed to start ${ACTIVE_PROFILE.label}`,
+        detail: err instanceof Error ? err.message : String(err),
+      });
+    }
   }
 
   async installByoZipAndBoot(file: File): Promise<void> {
@@ -590,6 +673,7 @@ export class TurboCRunner {
 
   private async launchBundle(baseBundle: Uint8Array): Promise<void> {
     await this.stopEmulator(true);
+    const launchAttemptId = this.beginBootWatchdog("Preparing C:\\WORK overlay");
     this.cb.onSessionReset?.();
     // Keep an un-transferred copy because emulators.js detaches ArrayBuffers via Worker postMessage.
     this.baseBundle = baseBundle.slice();
@@ -610,6 +694,8 @@ export class TurboCRunner {
       console.warn("[persist] Failed to load C:\\WORK delta:", err);
       this.cb.onPersistenceNotice?.("Saved workspace could not be loaded - starting clean.");
     }
+
+    if (this.isDisposed || this.bootAttemptId !== launchAttemptId) return;
 
     // Parse optional #share=... payload safely without auto-compiling/running or overwriting.
     let sharedToBoot: SharedFilePayload | null = null;
@@ -652,6 +738,7 @@ export class TurboCRunner {
     }
 
     const activeShareName = sharedToBoot?.name ?? null;
+    this.bootStageLabel = "Starting DOSBox WebAssembly";
 
     this.dosProps = dosFn(this.stageEl, {
       pathPrefix: EMULATORS_PREFIX,
@@ -674,19 +761,18 @@ export class TurboCRunner {
         if (this.isDisposed) return;
         if (event === "ci-ready" && arg && typeof arg === "object") {
           this.ci = arg;
+          this.bootStageLabel = "Waiting for first DOSBox frame";
           this.applyAudioState();
-          this.attachWatchdogListeners(arg);
+          this.cb.onStatus({
+            phase: "loading",
+            message: `Starting ${ACTIVE_PROFILE.label}...`,
+            detail: "Waiting for first video frame",
+            percent: 95,
+          });
+          this.attachWatchdogListeners(arg, activeShareName);
           this.startAutosaveLoop();
           this.startWatchdogLoop();
           void this.checkStorageEstimate();
-          this.cb.onStatus({
-            phase: "running",
-            message: `${ACTIVE_PROFILE.label} ready`,
-            percent: 100,
-          });
-          if (activeShareName) {
-            this.cb.onSharedFileLoaded?.(activeShareName);
-          }
         } else if (event === "fullscreen-change" && typeof arg === "boolean") {
           this.cb.onFullscreenChange?.(arg);
         }
@@ -694,13 +780,25 @@ export class TurboCRunner {
     });
   }
 
-  private attachWatchdogListeners(ci: CommandInterface): void {
+  private attachWatchdogListeners(ci: CommandInterface, activeShareName: string | null): void {
     this.resetWatchdogClock();
-    ci.events().onFrame(() => {
+    ci.events().onFrame((rgb, rgba) => {
       this.lastFrameAt = Date.now();
       this.pendingInputAt = null;
       if (this.stuckBannerShown) {
         this.setStuckState(false);
+      }
+      if (!this.hasRenderedFirstFrame && frameHasVisiblePixels(rgb, rgba)) {
+        this.hasRenderedFirstFrame = true;
+        this.clearBootWatchdog();
+        this.cb.onStatus({
+          phase: "running",
+          message: `${ACTIVE_PROFILE.label} ready`,
+          percent: 100,
+        });
+        if (activeShareName) {
+          this.cb.onSharedFileLoaded?.(activeShareName);
+        }
       }
     });
   }
@@ -956,6 +1054,7 @@ export class TurboCRunner {
   }
 
   private async stopEmulator(forceTerminate = false): Promise<void> {
+    this.clearBootWatchdog();
     this.stopAutosaveLoop();
     this.stopWatchdogLoop();
     if (this.idlePauseTimer !== null) {
