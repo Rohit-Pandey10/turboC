@@ -13,10 +13,10 @@ Run the real **Borland Turbo C++ 1.01** DOS IDE directly in your browser using [
   - `ERRORS.C` — Deliberate compile errors to demonstrate the Message window jump-to-line
   - `CPP_DEMO.CPP` — Borland C++ `class` + `<iostream.h>` demo
 - **IndexedDB Persistence (`C:\WORK` Only):** Changes inside `C:\WORK` persist locally in IndexedDB via filtered `ci.persist(true)` deltas (`extractWorkOnlyDeltaZip` excludes `C:\TC\` and temporary `.SWP` files). Deleting or corrupting IDE files inside `C:\TC\` via the DOS shell automatically repairs on page reload or **Reset**. Quotas cap `C:\WORK` at **256 KB/file**, **100 files**, and **10 MB total**, warn above 80% storage quota, and degrade gracefully if IndexedDB is blocked or full.
-- **Runaway Program Guardrails:** **Stop / Restart** terminates the DOSBox Web Worker and reboots Turbo C++ cleanly while preserving saved `C:\WORK` files; tabs hidden or blurred for >10s auto-pause with a resume overlay; a 20s stall detector offers a Restart banner if frames/keys freeze. DOSBox runs with `memsize=16` MB (`DOSBOX_MEMSIZE_MB`) and `cycles=max limit 60000` (`DOSBOX_CYCLES`, cutting idle CPU polling by ~64% vs uncapped `cycles=max` while keeping compiles sub-second).
-- **Hardened Upload, Download, Audio & Share Links:** Upload allows only `.c`, `.cpp`, `.h`, and `.txt` (normalized to DOS 8.3 uppercase, prompting before overwriting). Archives are checked for zip-bombs and traversal paths. Shared `#share=` URLs validate JSON payloads (`8 KB` encoded / `64 KB` decoded max), choose non-colliding filenames (`SHARED1.C`), show a review warning banner, and **never** auto-compile or auto-run. Includes **Mute** (audio initializes after first user gesture) and a **Limits** summary modal.
-- **Direct 1:1 Mouse Alignment & Zero-Sidebar Display:** Capture-phase pointer sync maps mouse coordinates directly to `<canvas>` bounds so Turbo C's block cursor aligns 1:1 with your pointer in every row and mode (avoiding `js-dos` v8's aspect-ratio vertical drift). Windowed CRT mode renders `4:3` with zero inner black bars, **Fill** (`#btn-aspect`) expands edge-to-edge in windowed mode, and **Fullscreen** (`#btn-fullscreen`) stretches edge-to-edge without black pillarbox sidebars.
-- **Touch / Mobile Key Bar:** Automatically shown on touch devices (and toggleable via **Keys**), with sticky `Ctrl`/`Alt` modifiers, `F1`–`F10`, arrows, `Esc`, `Tab`, `Enter`, and one-tap chords (`F9`, `Ctrl+F9`, `Alt+F5`, `Alt+F3`, `Alt+X`).
+- **Runaway Program Guardrails:** **Restart** terminates the DOSBox Web Worker and reboots Turbo C++ cleanly while preserving saved `C:\WORK` files; tabs hidden or blurred for >10s auto-pause with a resume dialog; a 20s stall detector offers a Restart dialog if frames/keys freeze. DOSBox runs with `memsize=16` MB (`DOSBOX_MEMSIZE_MB`) and `cycles=max limit 60000` (`DOSBOX_CYCLES`, cutting idle CPU polling by ~64% vs uncapped `cycles=max` while keeping compiles sub-second).
+- **Hardened Upload, Download, Audio & Share Links:** Upload allows only `.c`, `.cpp`, `.h`, and `.txt` (normalized to DOS 8.3 uppercase, prompting before overwriting). Archives are checked for zip-bombs and traversal paths. Shared `#share=` URLs validate JSON payloads (`8 KB` encoded / `64 KB` decoded max), choose non-colliding filenames (`SHARED1.C`), show a review warning dialog, and **never** auto-compile or auto-run. Includes **Mute** (audio initializes after first user gesture) and a **Limits** summary dialog.
+- **Direct 1:1 Mouse Alignment & Authentic VGA Chrome:** Capture-phase pointer sync maps mouse coordinates directly to `<canvas>` bounds so Turbo C's block cursor aligns 1:1 with your pointer in every row and mode (avoiding `js-dos` v8's aspect-ratio vertical drift). Default mode renders `4:3` between the slim top bar and bottom line with pixel-sharp rendering, **Fit** (`#btn-aspect`) expands edge-to-edge, and **Fullscreen** (`#btn-fullscreen`) keeps the top bar visible with **Exit Fullscreen**.
+- **Touch / Mobile Key Bar & Cross-Browser Keyboard Fix:** Automatically shown on touch devices (and toggleable from the **Keys** dialog), with sticky `Ctrl`/`Alt` modifiers, `F1`–`F10` in two rows, arrows, `Esc`, `Tab`, `Enter`, and one-tap chords (`F9`, `Ctrl+F9`, `Alt+F5`, `Alt+F3`, `Alt+X`). Capture-phase key routing (`src/features/keyboard.ts`) fixes macOS `Cmd` (`keyCode` `91`/`93`) phantom `[` / `]` brackets, `CapsLock` sync, `Numpad` keys, and Firefox `=` (`keyCode` `61`).
 - **Optional `BYO_TURBO_C` Fallback:** `BYO_TURBO_C` is `false` by default. If the bundle fails to load, visitors see a Retry button and optional manual `.zip` upload; you can also force BYO mode at build time with `VITE_BYO_TURBO_C=true`.
 
 ---
@@ -60,7 +60,7 @@ npx serve dist
 [`vercel.json`](vercel.json), [`public/_headers`](public/_headers), and the Vite dev/preview server apply `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()`, and the following CSP:
 
 ```
-default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'
+default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self'; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'
 ```
 
 Relaxations required specifically by `js-dos@8.5.4`:
@@ -74,9 +74,10 @@ Relaxations required specifically by `js-dos@8.5.4`:
 ## Verification
 
 ```bash
-npm test            # Unit tests (bundle profiles, sanitization, zip limits, share decoding, C:\WORK deltas)
-npm run build       # Type check + Vite production build
-node tests/e2e-ide.mjs  # End-to-end Playwright run against `vite preview` with real Turbo C++ 1.01
+npm test                     # Unit tests (bundle profiles, sanitization, zip limits, share decoding, keyboard mapping, C:\WORK deltas)
+npm run build                # Type check + Vite production build
+node tests/e2e-ide.mjs       # End-to-end Playwright run against `vite preview` with real Turbo C++ 1.01
+node tests/e2e-keyboard-ui.mjs  # Keyboard mapping, keyboard-only nav, mouse alignment & multi-viewport UI verification
 ```
 
 ---
@@ -94,6 +95,7 @@ node tests/e2e-ide.mjs  # End-to-end Playwright run against `vite preview` with 
 ## LICENSE-NOTICE
 
 - **Wrapper codebase:** Bundles `js-dos` v8 (GPL-2.0) and `fflate` (MIT).
+- **UI Bitmap Font (`public/fonts/Px437_IBM_VGA_8x16.woff2`):** `Px437 IBM VGA 8x16` from [The Ultimate Oldschool PC Font Pack](https://int10h.org/oldschool-pc-fonts/) by VileR, converted to WOFF2 and licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - **Turbo C++ 1.01 binaries (`public/tc/turbo-cpp-101.jsdos`):** Packaged from Borland/Embarcadero's free **Antique Software** archive:
   - **Original museum article:** `http://edn.embarcadero.com/article/21751` ([Wayback Machine snapshot](https://web.archive.org/web/20100305223502/http://edn.embarcadero.com/article/21751))
   - **CodeCentral item:** `http://cc.embarcadero.com/item/26014` ([Wayback Machine snapshot](https://web.archive.org/web/20190922125910/http://cc.embarcadero.com/item/26014))

@@ -160,7 +160,7 @@ try {
 
   // 1. Boot directly into Turbo C++ 1.01 IDE
   await page.goto("http://127.0.0.1:4185", { waitUntil: "networkidle" });
-  await page.waitForSelector("#status-dot.ready", { timeout: 30000 });
+  await page.waitForSelector('#app[data-status="running"]', { timeout: 30000 });
   await page.waitForTimeout(2200);
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, "01-ide-boot.png") });
 
@@ -310,7 +310,7 @@ try {
 
   // Reload and confirm PERSIST_.C (and compiled .EXE artifacts) persisted in IndexedDB
   await page.reload({ waitUntil: "networkidle" });
-  await page.waitForSelector("#status-dot.ready", { timeout: 30000 });
+  await page.waitForSelector('#app[data-status="running"]', { timeout: 30000 });
   await page.waitForTimeout(1800);
   await page.click("#btn-download");
   await page.waitForSelector("#modal-backdrop:not([hidden])");
@@ -344,7 +344,7 @@ try {
   await page.click("#btn-reset");
   await page.waitForSelector("#modal-backdrop:not([hidden])");
   await page.locator("#modal-body button", { hasText: "Reset C:\\WORK" }).click();
-  await page.waitForSelector("#status-dot.ready", { timeout: 30000 });
+  await page.waitForSelector('#app[data-status="running"]', { timeout: 30000 });
   await page.waitForTimeout(1500);
   await page.click("#btn-download");
   await page.waitForSelector("#modal-backdrop:not([hidden])");
@@ -356,7 +356,7 @@ try {
   const sharePage = await context.newPage();
   attachSecurityObservers(sharePage);
   await sharePage.goto(shareUrl, { waitUntil: "networkidle" });
-  await sharePage.waitForSelector("#status-dot.ready", { timeout: 30000 });
+  await sharePage.waitForSelector('#app[data-status="running"]', { timeout: 30000 });
   await sharePage.waitForTimeout(2000);
   await sharePage.waitForSelector("#shared-banner:not([hidden])");
   const sharedBannerMsg = await sharePage.locator("#shared-banner-text").textContent();
@@ -371,7 +371,7 @@ try {
 
   // Re-opening same share link when PERSIST_.C exists picks non-colliding PERSIST1.C
   await sharePage.reload({ waitUntil: "networkidle" });
-  await sharePage.waitForSelector("#status-dot.ready", { timeout: 30000 });
+  await sharePage.waitForSelector('#app[data-status="running"]', { timeout: 30000 });
   await sharePage.waitForTimeout(1800);
   await sharePage.click("#btn-download");
   await sharePage.waitForSelector("#modal-backdrop:not([hidden])");
@@ -419,8 +419,11 @@ try {
   );
   console.log("8. Limits modal, Mute toggle, disallowed upload & overwrite prompt verified.");
 
-  // Touch key bar chords
+  // Touch key bar chords (toggled from Keys dialog)
   await page.click("#btn-keys");
+  await page.waitForSelector("#modal-backdrop:not([hidden])");
+  await page.click("#btn-toggle-touchbar");
+  await page.click("#modal-close");
   await page.waitForSelector("#touch-bar:not([hidden])");
   await page.locator("#touch-bar button", { hasText: "F9 Compile" }).click();
   await page.locator("#touch-bar button", { hasText: "Ctrl+F9 Run" }).click();
@@ -428,12 +431,15 @@ try {
   await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, "07-touch-keys.png") });
   await page.click("#btn-keys");
+  await page.waitForSelector("#modal-backdrop:not([hidden])");
+  await page.click("#btn-toggle-touchbar");
+  await page.click("#modal-close");
 
-  // Runaway while(1); program -> Stop / Restart recovery
+  // Runaway while(1); program -> Restart recovery
   await page.setInputFiles("#upload-source-input", runawayLoopPath);
   await page.waitForTimeout(300);
   await page.click("#btn-sync");
-  await page.waitForSelector("#status-dot.ready", { timeout: 30000 });
+  await page.waitForSelector('#app[data-status="running"]', { timeout: 30000 });
   await page.waitForTimeout(1800);
 
   await openFileInIde(page, "LOOP.C");
@@ -444,11 +450,11 @@ try {
 
   await page.click("#btn-stop-restart");
   await page.waitForSelector("#modal-backdrop:not([hidden])");
-  await page.locator("#modal-body button", { hasText: "Stop & Restart" }).click();
-  await page.waitForSelector("#status-dot.ready", { timeout: 30000 });
+  await page.locator("#modal-body button[data-modal-ok]").click();
+  await page.waitForSelector('#app[data-status="running"]', { timeout: 30000 });
   await page.waitForTimeout(1800);
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, "08-stop-restart-loop.png") });
-  console.log("9. Runaway while(1); + Stop / Restart recovery verified.");
+  console.log("9. Runaway while(1); + Restart recovery verified.");
 
   // Deleting a TC/ file via DOS shell is repaired cleanly on reload while C:\WORK persists
   await page.keyboard.down("Alt");
@@ -475,7 +481,7 @@ try {
   await page.click("#modal-close");
 
   await page.reload({ waitUntil: "networkidle" });
-  await page.waitForSelector("#status-dot.ready", { timeout: 30000 });
+  await page.waitForSelector('#app[data-status="running"]', { timeout: 30000 });
   await page.waitForTimeout(1800);
 
   await page.keyboard.down("Alt");
@@ -545,15 +551,22 @@ try {
 
   await page.click("#btn-fullscreen");
   await page.waitForTimeout(350);
-  const fsBounds = await page.evaluate(() => ({
+  const fsState = await page.evaluate(() => ({
     vpW: window.innerWidth,
     vpH: window.innerHeight,
-    canvas: document.querySelector("#dos-stage canvas").getBoundingClientRect(),
+    fsElId: document.fullscreenElement?.id ?? null,
+    btnText: document.getElementById("btn-fullscreen")?.textContent?.trim(),
+    topbarRect: document.querySelector(".topbar")?.getBoundingClientRect(),
+    canvas: document.querySelector("#dos-stage canvas")?.getBoundingClientRect(),
   }));
-  assert.equal(fsBounds.canvas.width, fsBounds.vpW);
-  assert.equal(fsBounds.canvas.height, fsBounds.vpH);
-  assert.equal(fsBounds.canvas.left, 0);
-  console.log("11. 1:1 mouse alignment, Fill toggle, and Fullscreen zero-sidebar layout verified.");
+  assert.equal(fsState.fsElId, "app", "Fullscreen should keep app shell (including top bar) active");
+  assert.equal(fsState.btnText, "Exit Fullscreen");
+  assert.ok(fsState.topbarRect && fsState.topbarRect.height > 0);
+  assert.ok(fsState.canvas && fsState.canvas.width > 400 && fsState.canvas.height > 300);
+  await page.click("#btn-fullscreen");
+  await page.waitForTimeout(250);
+  assert.equal(await page.locator("#btn-fullscreen").textContent().then((s) => s?.trim()), "Fullscreen");
+  console.log("11. 1:1 mouse alignment, Fit toggle, and Fullscreen topbar layout verified.");
 
   assert.deepEqual(cspViolations, [], `CSP violations: ${cspViolations}`);
   assert.deepEqual(externalRequests, [], `External requests: ${externalRequests}`);

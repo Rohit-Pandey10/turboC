@@ -1,31 +1,5 @@
 import type { CommandInterface } from "../types/js-dos";
-
-/**
- * GLFW / DOSBox key codes expected by js-dos `ci.sendKeyEvent` (verified in js-dos 8.5.4).
- */
-export const DOS_KEY = {
-  ESC: 256,
-  ENTER: 257,
-  TAB: 258,
-  BACKSPACE: 259,
-  RIGHT: 262,
-  LEFT: 263,
-  DOWN: 264,
-  UP: 265,
-  F1: 290,
-  F2: 291,
-  F3: 292,
-  F4: 293,
-  F5: 294,
-  F6: 295,
-  F7: 296,
-  F8: 297,
-  F9: 298,
-  F10: 299,
-  SHIFT: 340,
-  CTRL: 341,
-  ALT: 342,
-} as const;
+import { DOS_KEY } from "./keyboard";
 
 export interface VirtualKeyDef {
   label: string;
@@ -34,36 +8,51 @@ export interface VirtualKeyDef {
   title?: string;
 }
 
-export const TOUCH_KEY_ROWS: VirtualKeyDef[][] = [
-  [
-    { label: "Ctrl", code: DOS_KEY.CTRL, kind: "modifier", title: "Sticky Ctrl" },
-    { label: "Alt", code: DOS_KEY.ALT, kind: "modifier", title: "Sticky Alt" },
-    { label: "Esc", code: DOS_KEY.ESC },
-    { label: "Tab", code: DOS_KEY.TAB },
-    { label: "Enter", code: DOS_KEY.ENTER },
-    { label: "←", code: DOS_KEY.LEFT },
-    { label: "↑", code: DOS_KEY.UP },
-    { label: "↓", code: DOS_KEY.DOWN },
-    { label: "→", code: DOS_KEY.RIGHT },
-  ],
-  [
-    { label: "F1", code: DOS_KEY.F1, title: "Help" },
-    { label: "F2", code: DOS_KEY.F2, title: "Save" },
-    { label: "F3", code: DOS_KEY.F3, title: "Open" },
-    { label: "F4", code: DOS_KEY.F4, title: "Go to cursor" },
-    { label: "F5", code: DOS_KEY.F5, title: "Zoom" },
-    { label: "F6", code: DOS_KEY.F6, title: "Next window" },
-    { label: "F7", code: DOS_KEY.F7, title: "Trace into" },
-    { label: "F8", code: DOS_KEY.F8, title: "Step over" },
-    { label: "F9", code: DOS_KEY.F9, title: "Make / Compile" },
-    { label: "F10", code: DOS_KEY.F10, title: "Menu bar" },
-  ],
+export const TOUCH_MOD_AND_NAV_ROWS: Array<{ rowClass: string; keys: VirtualKeyDef[] }> = [
+  {
+    rowClass: "touch-row touch-row-5",
+    keys: [
+      { label: "Ctrl", code: DOS_KEY.CTRL, kind: "modifier", title: "Sticky Ctrl" },
+      { label: "Alt", code: DOS_KEY.ALT, kind: "modifier", title: "Sticky Alt" },
+      { label: "Esc", code: DOS_KEY.ESC },
+      { label: "Tab", code: DOS_KEY.TAB },
+      { label: "Enter", code: DOS_KEY.ENTER },
+    ],
+  },
+  {
+    rowClass: "touch-row touch-row-4",
+    keys: [
+      { label: "←", code: DOS_KEY.LEFT, title: "Left arrow" },
+      { label: "↑", code: DOS_KEY.UP, title: "Up arrow" },
+      { label: "↓", code: DOS_KEY.DOWN, title: "Down arrow" },
+      { label: "→", code: DOS_KEY.RIGHT, title: "Right arrow" },
+    ],
+  },
+  {
+    rowClass: "touch-row touch-row-5",
+    keys: [
+      { label: "F1", code: DOS_KEY.F1, title: "Help" },
+      { label: "F2", code: DOS_KEY.F2, title: "Save" },
+      { label: "F3", code: DOS_KEY.F3, title: "Open" },
+      { label: "F4", code: DOS_KEY.F4, title: "Go to cursor" },
+      { label: "F5", code: DOS_KEY.F5, title: "Zoom" },
+    ],
+  },
+  {
+    rowClass: "touch-row touch-row-5",
+    keys: [
+      { label: "F6", code: DOS_KEY.F6, title: "Next window" },
+      { label: "F7", code: DOS_KEY.F7, title: "Trace into" },
+      { label: "F8", code: DOS_KEY.F8, title: "Step over" },
+      { label: "F9", code: DOS_KEY.F9, title: "Make / Compile" },
+      { label: "F10", code: DOS_KEY.F10, title: "Menu bar" },
+    ],
+  },
 ];
 
 /**
  * Renders the mobile / touch virtual key bar with sticky Alt/Ctrl modifiers
- * so chords like Ctrl+F9 (Run) and Alt+F5 (User Screen) work reliably on touchscreens
- * and also provide a fallback for browser-reserved keys on desktop.
+ * and F1-F10 in two 5-key rows, using square VGA-styled >=44px tap targets.
  */
 export class TouchKeyBar {
   private container: HTMLElement;
@@ -81,7 +70,6 @@ export class TouchKeyBar {
     this.container.innerHTML = "";
     this.modButtons.clear();
 
-    // Quick-combo strip for the most frequent Turbo C chords
     const chordRow = document.createElement("div");
     chordRow.className = "touch-row touch-row-chords";
     const quickChords: Array<{ label: string; keys: number[]; title: string }> = [
@@ -107,19 +95,21 @@ export class TouchKeyBar {
     }
     this.container.appendChild(chordRow);
 
-    for (const row of TOUCH_KEY_ROWS) {
+    for (const row of TOUCH_MOD_AND_NAV_ROWS) {
       const rowEl = document.createElement("div");
-      rowEl.className = "touch-row";
+      rowEl.className = row.rowClass;
 
-      for (const def of row) {
+      for (const def of row.keys) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = def.kind === "modifier" ? "key-btn key-btn-mod" : "key-btn";
         btn.textContent = def.label;
         if (def.title) btn.title = def.title;
         btn.dataset.keycode = String(def.code);
+        if (def.kind === "modifier") {
+          btn.setAttribute("aria-pressed", "false");
+        }
 
-        // Prevent button from stealing focus from the emulator stage
         btn.addEventListener("pointerdown", (e) => e.preventDefault());
         btn.addEventListener("click", () => {
           if (def.kind === "modifier") {
@@ -145,10 +135,12 @@ export class TouchKeyBar {
     if (this.stickyModifiers.has(code)) {
       this.stickyModifiers.delete(code);
       btn?.classList.remove("active");
+      btn?.setAttribute("aria-pressed", "false");
       this.getCi()?.sendKeyEvent(code, false);
     } else {
       this.stickyModifiers.add(code);
       btn?.classList.add("active");
+      btn?.setAttribute("aria-pressed", "true");
     }
   }
 
@@ -167,8 +159,6 @@ export class TouchKeyBar {
       ci.sendKeyEvent(mod, true);
     }
 
-    // Stagger modifier press -> key press -> key release -> modifier release
-    // so DOSBox INT 9h sees the modifier flags active when the key arrives.
     window.setTimeout(() => {
       ci.sendKeyEvent(code, true);
       window.setTimeout(() => {
@@ -177,7 +167,9 @@ export class TouchKeyBar {
           for (const mod of activeMods) {
             ci.sendKeyEvent(mod, false);
             this.stickyModifiers.delete(mod);
-            this.modButtons.get(mod)?.classList.remove("active");
+            const btn = this.modButtons.get(mod);
+            btn?.classList.remove("active");
+            btn?.setAttribute("aria-pressed", "false");
           }
         }, 16);
       }, 45);

@@ -1,26 +1,37 @@
+@font-face {
+  font-family: "Px437 IBM VGA 8x16";
+  src: url("/fonts/Px437_IBM_VGA_8x16.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+/* Strict 16-colour CGA/EGA/VGA palette */
 :root {
-  --bg: #0b0d10;
-  --surface: #13171e;
-  --surface-elevated: #191f28;
-  --border: #252c38;
-  --border-strong: #374151;
-  --text: #e6ebf2;
-  --text-muted: #929eae;
-  --accent: #3b82f6;
-  --accent-hover: #2563eb;
-  --danger: #dc2626;
-  --ok: #22c55e;
-  --dos-blue: #0000aa;
-  --dos-cyan: #55ffff;
-  --dos-yellow: #ffff55;
-  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  --vga-black: #000000;
+  --vga-blue: #0000aa;
+  --vga-green: #00aa00;
+  --vga-cyan: #00aaaa;
+  --vga-red: #aa0000;
+  --vga-magenta: #aa00aa;
+  --vga-brown: #aa5500;
+  --vga-grey: #aaaaaa;
+  --vga-dark-grey: #555555;
+  --vga-bright-blue: #5555ff;
+  --vga-bright-green: #55ff55;
+  --vga-bright-cyan: #55ffff;
+  --vga-bright-red: #ff5555;
+  --vga-bright-magenta: #ff55ff;
+  --vga-yellow: #ffff55;
+  --vga-white: #ffffff;
+  --font-vga: "Px437 IBM VGA 8x16", monospace;
 }
 
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+  border-radius: 0;
 }
 
 html,
@@ -29,12 +40,16 @@ html body {
   padding: 0;
   width: 100%;
   height: 100%;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-ui);
-  font-size: 13px;
+  background: var(--vga-black);
+  color: var(--vga-grey);
+  font-family: var(--font-vga);
+  font-size: 16px;
+  line-height: 1;
   overflow: hidden;
-  -webkit-font-smoothing: antialiased;
+  font-smooth: never;
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: grayscale;
+  font-synthesis: none;
 }
 
 .app-shell {
@@ -42,222 +57,122 @@ html body {
   flex-direction: column;
   width: 100%;
   height: 100dvh;
+  background: var(--vga-black);
+  font-family: var(--font-vga);
+  font-size: 16px;
+  line-height: 1;
 }
 
-/* Minimal top toolbar */
+.app-shell.app-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  width: 100vw;
+  height: 100vh;
+}
+
+.app-shell button,
+.app-shell input,
+.app-shell a,
+.app-shell p,
+.app-shell h1,
+.app-shell h2,
+.app-shell li,
+.app-shell span,
+.app-shell label {
+  font-family: var(--font-vga);
+  font-size: 16px;
+  line-height: 1;
+}
+
+/* Slim 1-row DOS menu bar */
 .topbar {
-  height: 40px;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 0 12px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.topbar::-webkit-scrollbar {
-  display: none;
-}
-
-.topbar-brand {
-  display: flex;
-  align-items: center;
   gap: 8px;
-  white-space: nowrap;
-}
-
-.status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: #f59e0b;
-  flex-shrink: 0;
-}
-
-.status-dot.ready {
-  background: var(--ok);
-}
-
-.status-dot.error {
-  background: var(--danger);
+  padding: 2px 8px;
+  min-height: 20px;
+  background: var(--vga-grey);
+  color: var(--vga-black);
+  border-bottom: 1px solid var(--vga-black);
 }
 
 .brand-title {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--text);
-}
-
-.brand-path {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-muted);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 1px 6px;
+  color: var(--vga-black);
+  font-weight: 400;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: nowrap;
+  gap: 0;
   white-space: nowrap;
 }
 
 .tb-sep {
-  width: 1px;
-  height: 18px;
-  background: var(--border);
-  margin: 0 2px;
+  color: var(--vga-black);
+  padding: 0 4px;
+  user-select: none;
 }
 
 .app-shell .tb-btn {
   appearance: none;
-  border: 1px solid var(--border);
-  background: var(--surface-elevated);
-  color: var(--text);
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1;
-  padding: 6px 10px;
-  border-radius: 5px;
+  border: 0;
+  margin: 0;
+  padding: 0 6px;
+  height: 16px;
+  line-height: 16px;
+  background: var(--vga-grey);
+  color: var(--vga-black);
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  white-space: nowrap;
 }
 
-.app-shell .tb-btn:hover:not(:disabled) {
-  background: #222a36;
-  border-color: var(--border-strong);
+.hk {
+  color: var(--vga-red);
+}
+
+.app-shell .tb-btn:hover:not(:disabled),
+.app-shell .tb-btn:focus-visible:not(:disabled),
+.app-shell .tb-btn:active:not(:disabled),
+.app-shell .tb-btn[aria-pressed="true"]:not(:disabled) {
+  background: var(--vga-black);
+  color: var(--vga-grey);
+  outline: none;
+}
+
+.app-shell .tb-btn:hover:not(:disabled) .hk,
+.app-shell .tb-btn:focus-visible:not(:disabled) .hk,
+.app-shell .tb-btn:active:not(:disabled) .hk,
+.app-shell .tb-btn[aria-pressed="true"]:not(:disabled) .hk {
+  color: var(--vga-bright-red);
 }
 
 .app-shell .tb-btn:disabled {
-  opacity: 0.45;
+  color: var(--vga-dark-grey);
   cursor: not-allowed;
 }
 
-.app-shell .tb-btn[aria-pressed="true"] {
-  background: #1d3252;
-  border-color: var(--accent);
-  color: #dbeafe;
+.app-shell .tb-btn:disabled .hk {
+  color: var(--vga-dark-grey);
 }
 
-.app-shell .tb-btn-primary {
-  border-color: #2563eb;
-  background: #1d4ed8;
-  color: #ffffff;
-}
-
-.app-shell .tb-btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
-  border-color: #3b82f6;
-}
-
-.app-shell .tb-btn-danger:hover:not(:disabled) {
-  background: #3a171a;
-  border-color: #7f1d1d;
-  color: #fecaca;
-}
-
-.app-shell .tb-btn-warn {
-  border-color: #92400e;
-  background: #451a03;
-  color: #fde68a;
-}
-
-.app-shell .tb-btn-warn:hover:not(:disabled) {
-  background: #78350f;
-  border-color: #b45309;
-  color: #fef3c7;
-}
-
-.notice-banner {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 14px;
-  font-size: 12px;
-  border-bottom: 1px solid var(--border);
-}
-
-.notice-banner[hidden] {
-  display: none !important;
-}
-
-.notice-warn {
-  background: #271b07;
-  color: #fde68a;
-  border-bottom-color: #78350f;
-}
-
-.notice-danger {
-  background: #331115;
-  color: #fecaca;
-  border-bottom-color: #7f1d1d;
-}
-
-.notice-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.paused-overlay {
-  background: rgba(11, 13, 16, 0.72);
-  backdrop-filter: blur(2px);
-}
-
-.paused-card {
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  padding: 16px 22px;
-  text-align: center;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
-}
-
-.paused-title {
-  margin: 0 0 4px;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.paused-sub {
-  margin: 0 0 12px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.limits-list {
-  margin: 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  color: var(--text);
-  line-height: 1.45;
-}
-
-/* Main centered 4:3 stage */
+/* Main centered emulator viewport */
 .stage-area {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 10px 12px;
-  gap: 8px;
+  padding: 0;
+  background: var(--vga-black);
 }
 
 .crt-slot {
@@ -268,36 +183,34 @@ html body {
   display: flex;
   align-items: center;
   justify-content: center;
+  background: var(--vga-black);
 }
 
 .crt-frame {
   position: relative;
   width: min(100cqw, calc(100cqh * 4 / 3));
   height: min(100cqh, calc(100cqw * 3 / 4));
-  background: #000000;
-  box-shadow: 0 0 0 1px var(--border), 0 18px 50px rgba(0, 0, 0, 0.55);
-  border-radius: 6px;
+  background: var(--vga-black);
   overflow: hidden;
 }
 
 .crt-frame.fill-stage {
-  width: 100cqw;
-  height: 100cqh;
+  width: 100cqw !important;
+  height: 100cqh !important;
 }
 
 .crt-frame.drag-over {
-  outline: 2px dashed var(--accent);
-  outline-offset: -4px;
+  outline: 2px solid var(--vga-yellow);
+  outline-offset: -2px;
 }
 
 .dos-stage {
   width: 100%;
   height: 100%;
   outline: none;
-  background: #000000;
+  background: var(--vga-black);
 }
 
-/* Enforce crisp pixel scaling, edge-to-edge canvas fill (zero black sidebars), & touch pointer support */
 .dos-stage canvas {
   width: 100% !important;
   height: 100% !important;
@@ -308,7 +221,7 @@ html body {
   image-rendering: crisp-edges !important;
 }
 
-/* Overlays inside 4:3 frame */
+/* Overlays inside the emulator stage */
 .stage-overlay {
   position: absolute;
   inset: 0;
@@ -316,109 +229,214 @@ html body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 16px;
 }
 
 .stage-overlay[hidden] {
   display: none !important;
 }
 
-/* Authentic retro Turbo C / BIOS loader */
+/* Text-mode boot loading screen on solid black */
 .retro-loader {
-  background: #000055;
-  font-family: var(--font-mono);
+  background: var(--vga-black);
+  color: var(--vga-grey);
 }
 
-.retro-box {
-  width: min(460px, 92%);
-  background: var(--dos-blue);
-  border: 2px solid #aaaaaa;
-  box-shadow: 10px 10px 0 rgba(0, 0, 0, 0.75);
+.boot-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 100%;
 }
 
-.retro-title-bar {
-  background: #aaaaaa;
-  color: #000000;
-  font-weight: 700;
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  text-align: center;
-  padding: 4px 10px;
-}
-
-.retro-body {
-  padding: 18px 20px;
-  color: #ffffff;
-}
-
-.retro-status {
-  margin: 0 0 6px;
-  color: var(--dos-yellow);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.retro-detail {
-  margin: 0 0 14px;
-  color: var(--dos-cyan);
-  font-size: 12px;
-  min-height: 16px;
-}
-
-.retro-progress-track {
-  height: 14px;
-  background: #000044;
-  border: 1px solid #aaaaaa;
-  padding: 2px;
-  margin-bottom: 14px;
-}
-
-.retro-progress-fill {
-  height: 100%;
-  background: var(--dos-cyan);
-  transition: width 150ms ease;
-}
-
-.retro-hint {
+.boot-line {
   margin: 0;
-  font-size: 11px;
-  color: #cccccc;
-  text-align: center;
+  color: var(--vga-white);
 }
 
-/* BYO / Missing bundle screen */
+.boot-bar {
+  margin: 0;
+  color: var(--vga-grey);
+  white-space: pre;
+}
+
+.boot-detail {
+  margin: 0;
+  color: var(--vga-grey);
+}
+
+/* Solid backdrops (zero transparency, zero blur) */
+.paused-overlay,
 .byo-screen {
-  background: rgba(11, 13, 16, 0.96);
+  background: var(--vga-black);
   overflow-y: auto;
 }
 
-.byo-card {
-  width: min(500px, 100%);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 20px;
+/* Authentic DOS-style windows */
+.dos-window {
+  background: var(--vga-grey);
+  color: var(--vga-black);
+  padding: 4px;
+  box-shadow: 16px 16px 0 var(--vga-black);
+  max-width: calc(100vw - 32px);
 }
 
-.byo-title {
-  margin: 0 0 8px;
-  font-size: 17px;
-  font-weight: 600;
+.dos-dialog-sm {
+  width: min(384px, 100%);
 }
 
-.byo-desc {
-  margin: 0 0 16px;
-  color: var(--text-muted);
-  line-height: 1.5;
+.dos-dialog-md {
+  width: min(560px, 100%);
 }
 
-.byo-desc code {
-  font-family: var(--font-mono);
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  padding: 1px 4px;
+.dos-window-frame {
+  border: 3px double var(--vga-white);
+  background: var(--vga-grey);
+}
+
+.dos-titlebar {
+  display: grid;
+  grid-template-columns: 24px 1fr 24px;
+  align-items: center;
+  min-height: 20px;
+  padding: 2px 4px;
+  background: var(--vga-grey);
+  color: var(--vga-black);
+  border-bottom: 1px solid var(--vga-black);
+}
+
+.dos-titlebar-warn {
+  background: var(--vga-red);
+  color: var(--vga-yellow);
+}
+
+.dos-titlebar-warn .dos-close-btn {
+  background: var(--vga-red);
+  color: var(--vga-white);
+}
+
+.dos-titlebar-warn .dos-close-btn .hk {
+  color: var(--vga-yellow);
+}
+
+.dos-titlebar-text {
+  margin: 0;
+  text-align: center;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dos-titlebar-spacer {
+  display: inline-block;
+  width: 24px;
+}
+
+.app-shell .dos-close-btn {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  width: 24px;
+  height: 16px;
+  line-height: 16px;
+  background: var(--vga-grey);
+  color: var(--vga-black);
+  cursor: pointer;
+  text-align: left;
+}
+
+.app-shell .dos-close-btn:hover,
+.app-shell .dos-close-btn:focus-visible {
+  background: var(--vga-black);
+  color: var(--vga-grey);
+  outline: none;
+}
+
+.app-shell .dos-close-btn:hover .hk,
+.app-shell .dos-close-btn:focus-visible .hk {
+  color: var(--vga-bright-red);
+}
+
+.dos-window-body {
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--vga-black);
+}
+
+.dos-copy {
+  margin: 0;
+  color: var(--vga-black);
+  line-height: 1.25;
+}
+
+.dos-copy-muted {
+  color: var(--vga-black);
+}
+
+.dos-btn {
+  appearance: none;
+  border: 1px solid var(--vga-black);
+  background: var(--vga-grey);
+  color: var(--vga-black);
+  padding: 4px 12px;
+  min-height: 24px;
+  cursor: pointer;
+  box-shadow: 8px 8px 0 var(--vga-black);
+}
+
+.dos-btn:hover:not(:disabled),
+.dos-btn:focus-visible:not(:disabled) {
+  background: var(--vga-cyan);
+  color: var(--vga-black);
+  outline: 1px solid var(--vga-black);
+  outline-offset: -3px;
+}
+
+.dos-btn:hover:not(:disabled) .hk,
+.dos-btn:focus-visible:not(:disabled) .hk {
+  color: var(--vga-red);
+}
+
+.dos-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 6px 6px 0 var(--vga-black);
+}
+
+.dos-btn[data-modal-ok] {
+  border: 2px solid var(--vga-black);
+}
+
+.dos-btn-active {
+  background: var(--vga-cyan);
+  color: var(--vga-black);
+}
+
+/* Floating DOS alert/share windows over stage */
+.dos-float-wrap {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 35;
+  width: min(560px, calc(100% - 32px));
+}
+
+.dos-float-wrap[hidden] {
+  display: none !important;
+}
+
+.dos-float-wrap .dos-window {
+  width: 100%;
+}
+
+/* BYO screen controls */
+.bundle-retry-row[hidden] {
+  display: none !important;
 }
 
 .byo-dropzone {
@@ -426,206 +444,38 @@ html body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 24px 16px;
-  border: 1px dashed var(--border-strong);
-  border-radius: 6px;
-  background: var(--bg);
+  gap: 8px;
+  padding: 16px;
+  border: 2px dashed var(--vga-black);
+  background: var(--vga-grey);
+  color: var(--vga-black);
   cursor: pointer;
   text-align: center;
-  transition: border-color 120ms ease, background-color 120ms ease;
 }
 
 .byo-dropzone:hover,
 .byo-dropzone.drag-over {
-  border-color: var(--accent);
-  background: #101827;
+  background: var(--vga-cyan);
 }
 
 .byo-drop-label {
-  font-weight: 600;
-  color: var(--text);
+  color: var(--vga-black);
 }
 
 .byo-drop-sub {
-  font-size: 12px;
-  color: var(--text-muted);
+  color: var(--vga-black);
 }
 
-.bundle-retry-row {
-  margin-bottom: 14px;
-}
-
-.bundle-retry-row[hidden] {
-  display: none !important;
-}
-
-.app-footer {
-  flex: 0 0 auto;
-  padding: 5px 12px;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text-muted);
-  font-size: 11px;
-  text-align: center;
-  line-height: 1.4;
-}
-
-.app-footer a {
-  color: #93c5fd;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  margin-left: 6px;
-}
-
-.app-footer a:hover {
-  color: #bfdbfe;
-}
-
-.byo-cli-help {
-  margin-top: 16px;
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.byo-cli-help p {
-  margin: 0 0 6px;
-}
-
-.byo-cli-help pre {
+.dos-error-box {
   margin: 0;
-  padding: 8px 10px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  color: #cbd5e1;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  overflow-x: auto;
+  padding: 8px;
+  background: var(--vga-red);
+  color: var(--vga-yellow);
+  border: 1px solid var(--vga-black);
+  line-height: 1.25;
 }
 
-.byo-error {
-  margin: 12px 0 0;
-  padding: 8px 10px;
-  border-radius: 5px;
-  background: #3a171a;
-  border: 1px solid #7f1d1d;
-  color: #fecaca;
-  font-size: 12px;
-}
-
-/* One-time shortcut hint */
-.shortcut-hint {
-  width: min(100%, 1080px);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 10px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  color: var(--text-muted);
-  font-size: 11px;
-  line-height: 1.4;
-}
-
-.shortcut-hint[hidden] {
-  display: none !important;
-}
-
-.shortcut-hint code {
-  color: var(--text);
-  font-family: var(--font-mono);
-}
-
-.hint-dismiss {
-  flex-shrink: 0;
-  appearance: none;
-  border: 1px solid var(--border);
-  background: var(--surface-elevated);
-  color: var(--text);
-  border-radius: 4px;
-  padding: 3px 8px;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-/* Touch / virtual key bar */
-.touch-bar {
-  width: min(100%, 1080px);
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 6px 8px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  user-select: none;
-  touch-action: manipulation;
-}
-
-.touch-bar[hidden] {
-  display: none !important;
-}
-
-.touch-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  justify-content: center;
-}
-
-.app-shell .key-btn {
-  appearance: none;
-  border: 1px solid var(--border);
-  background: var(--surface-elevated);
-  color: var(--text);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  padding: 6px 9px;
-  min-width: 36px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.app-shell .key-btn:active {
-  background: #2b3444;
-}
-
-.app-shell .key-btn-mod.active {
-  background: #1d4ed8;
-  border-color: #60a5fa;
-  color: #ffffff;
-}
-
-.app-shell .key-btn-chord {
-  background: #152238;
-  border-color: #274066;
-  color: #bfdbfe;
-  font-size: 11px;
-}
-
-/* Toast notification */
-.toast {
-  position: fixed;
-  bottom: 16px;
-  right: 16px;
-  z-index: 60;
-  max-width: 380px;
-  padding: 9px 12px;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  color: var(--text);
-  font-size: 12px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
-}
-
-.toast[hidden] {
+.dos-error-box[hidden] {
   display: none !important;
 }
 
@@ -634,7 +484,7 @@ html body {
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgba(0, 0, 0, 0.72);
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -646,110 +496,106 @@ html body {
 }
 
 .modal-card {
-  width: min(480px, 100%);
-  max-height: 82dvh;
+  width: min(592px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
   display: flex;
   flex-direction: column;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-  overflow: hidden;
+  outline: none;
 }
 
-.modal-header {
+.modal-frame {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--border);
-}
-
-.modal-title {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.modal-close {
-  appearance: none;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
-  padding: 2px 6px;
-}
-
-.modal-close:hover {
-  color: var(--text);
+  flex-direction: column;
+  max-height: 100%;
+  min-height: 0;
 }
 
 .modal-body {
-  padding: 14px;
   overflow-y: auto;
+  max-height: calc(100dvh - 110px);
+}
+
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-bottom: 8px;
+  padding-right: 8px;
+}
+
+.limits-list,
+.keys-list {
+  margin: 0;
+  padding-left: 20px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+  color: var(--vga-black);
+}
+
+.limits-list li,
+.keys-list li {
+  line-height: 1.25;
+}
+
+.dos-kv-row {
+  padding: 6px 8px;
+  background: var(--vga-cyan);
+  color: var(--vga-black);
+  border: 1px solid var(--vga-black);
 }
 
 .file-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .file-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 7px 10px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 5px;
+  gap: 12px;
+  padding: 6px 8px;
+  background: var(--vga-grey);
+  border: 1px solid var(--vga-black);
 }
 
 .file-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   min-width: 0;
 }
 
 .file-name {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text);
+  color: var(--vga-black);
 }
 
 .file-size {
-  font-size: 11px;
-  color: var(--text-muted);
+  color: var(--vga-dark-grey);
 }
 
 .share-url-input {
   width: 100%;
-  padding: 8px 10px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  color: var(--text);
-  font-family: var(--font-mono);
-  font-size: 11px;
+  padding: 6px 8px;
+  background: var(--vga-black);
+  border: 1px solid var(--vga-black);
+  color: var(--vga-bright-cyan);
+}
+
+.share-url-input:focus-visible {
+  outline: 2px solid var(--vga-white);
 }
 
 .share-warning {
   margin: 0;
-  padding: 8px 10px;
-  border-radius: 5px;
-  background: #3a171a;
-  border: 1px solid #7f1d1d;
-  color: #fecaca;
-  font-size: 12px;
-  line-height: 1.45;
+  padding: 8px;
+  background: var(--vga-red);
+  border: 1px solid var(--vga-black);
+  color: var(--vga-yellow);
+  line-height: 1.25;
 }
 
 .share-warning[hidden],
@@ -757,25 +603,198 @@ html body {
   display: none !important;
 }
 
-.modal-actions {
+/* Bottom-docked mobile touch bar */
+.touch-bar {
+  flex: 0 0 auto;
+  width: 100%;
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 4px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 8px;
+  background: var(--vga-black);
+  border-top: 1px solid var(--vga-grey);
+  user-select: none;
+  touch-action: manipulation;
 }
 
-@media (max-width: 720px) {
-  .brand-path {
+.touch-bar[hidden] {
+  display: none !important;
+}
+
+.touch-row {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+}
+
+.touch-row-chords {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.touch-row-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.touch-row-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.app-shell .key-btn {
+  appearance: none;
+  border: 1px solid var(--vga-grey);
+  background: var(--vga-black);
+  color: var(--vga-grey);
+  padding: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.app-shell .key-btn:active {
+  background: var(--vga-grey);
+  color: var(--vga-black);
+}
+
+.app-shell .key-btn:focus-visible {
+  outline: 2px solid var(--vga-white);
+  outline-offset: -2px;
+}
+
+.app-shell .key-btn-mod.active {
+  background: var(--vga-grey);
+  color: var(--vga-black);
+  border-color: var(--vga-white);
+}
+
+.app-shell .key-btn-chord {
+  color: var(--vga-white);
+}
+
+/* Slim 1-row bottom line */
+.app-footer {
+  flex: 0 0 auto;
+  background: var(--vga-grey);
+  color: var(--vga-black);
+  border-top: 1px solid var(--vga-black);
+  padding: 2px 8px;
+  min-height: 20px;
+}
+
+.footer-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.footer-main[hidden] {
+  display: none !important;
+}
+
+.footer-left,
+.footer-right {
+  white-space: nowrap;
+}
+
+.footer-tip {
+  background: var(--vga-black);
+  color: var(--vga-yellow);
+  padding: 0 4px;
+}
+
+.footer-tip[hidden] {
+  display: none !important;
+}
+
+.app-footer a {
+  color: var(--vga-blue);
+  text-decoration: none;
+  padding: 0 2px;
+}
+
+.app-footer a:hover,
+.app-footer a:focus-visible {
+  background: var(--vga-black);
+  color: var(--vga-grey);
+  outline: none;
+}
+
+/* DOS toast notice */
+.toast {
+  position: fixed;
+  bottom: 28px;
+  right: 16px;
+  z-index: 60;
+  max-width: min(440px, calc(100vw - 32px));
+  background: var(--vga-grey);
+  color: var(--vga-black);
+  padding: 4px;
+  box-shadow: 8px 8px 0 var(--vga-black);
+}
+
+.toast[hidden] {
+  display: none !important;
+}
+
+.dos-toast-body {
+  padding: 8px 12px;
+  color: var(--vga-black);
+  line-height: 1.25;
+}
+
+.toast.is-error .dos-titlebar {
+  background: var(--vga-red);
+  color: var(--vga-yellow);
+}
+
+/* Responsive wrapping for narrow screens so nothing clips or scrolls horizontally */
+@media (max-width: 1120px) {
+  .footer-main {
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+
+  .footer-left,
+  .footer-right {
+    white-space: normal;
+  }
+}
+
+@media (max-width: 920px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  .topbar-actions {
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    white-space: normal;
+  }
+
+  .tb-sep {
     display: none;
   }
+}
 
-  .stage-area {
-    padding: 6px;
-    gap: 6px;
+@media (max-width: 680px) {
+  .touch-row-chords {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
-  .crt-frame {
-    width: 100%;
-    max-height: calc(100dvh - 180px);
+  .touch-row-chords .key-btn:nth-child(1),
+  .touch-row-chords .key-btn:nth-child(2),
+  .touch-row-chords .key-btn:nth-child(3) {
+    grid-column: span 2;
+  }
+
+  .touch-row-chords .key-btn:nth-child(4),
+  .touch-row-chords .key-btn:nth-child(5) {
+    grid-column: span 3;
   }
 }

@@ -45,6 +45,8 @@ export interface RunnerCallbacks {
   onPersistenceNotice?: (notice: string | null) => void;
   onSharedFileLoaded?: (dosName: string) => void;
   onShareWarning?: (warning: string) => void;
+  onSessionReset?: () => void;
+  fullscreenEl?: HTMLElement;
 }
 
 export interface WorkFileEntry {
@@ -230,6 +232,7 @@ export class TurboCRunner {
 
     window.addEventListener("pagehide", this.handleUnloadSave);
     document.addEventListener("visibilitychange", this.handleVisibilityChange);
+    document.addEventListener("fullscreenchange", this.handleFullscreenChange);
     window.addEventListener("blur", this.handleWindowBlur);
     window.addEventListener("focus", this.handleWindowFocus);
     document.addEventListener("pointerdown", this.handleFirstGesture, { capture: true, once: true });
@@ -336,6 +339,19 @@ export class TurboCRunner {
     }
   };
 
+  private handleFullscreenChange = (): void => {
+    const isFs = document.fullscreenElement !== null;
+    const kb = (navigator as Navigator & { keyboard?: { unlock?: () => void } }).keyboard;
+    if (!isFs) {
+      try {
+        kb?.unlock?.();
+      } catch {
+        // Ignore Keyboard Lock errors
+      }
+    }
+    this.cb.onFullscreenChange?.(isFs);
+  };
+
   private scheduleIdlePause(): void {
     if (!this.isRunning() || this.pausedByIdle || this.idlePauseTimer !== null) return;
     this.idlePauseTimer = window.setTimeout(() => {
@@ -423,8 +439,49 @@ export class TurboCRunner {
   }
 
   setFullscreen(fullscreen: boolean): void {
-    if (!this.dosProps) return;
-    this.dosProps.setFullScreen(fullscreen);
+    const target = this.cb.fullscreenEl ?? this.stageEl;
+    const kb = (
+      navigator as Navigator & {
+        keyboard?: { lock?: (keys: string[]) => Promise<void>; unlock?: () => void };
+      }
+    ).keyboard;
+
+    if (fullscreen) {
+      if (document.fullscreenElement) return;
+      const req =
+        target.requestFullscreen?.bind(target) ??
+        (target as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> })
+          .webkitRequestFullscreen?.bind(target);
+      if (req) {
+        Promise.resolve(req())
+          .then(() => kb?.lock?.(["KeyW", "Escape"]).catch(() => {}))
+          .catch(() => {
+            target.classList.add("app-fullscreen");
+            this.cb.onFullscreenChange?.(true);
+          });
+      } else {
+        target.classList.add("app-fullscreen");
+        this.cb.onFullscreenChange?.(true);
+      }
+      return;
+    }
+
+    try {
+      kb?.unlock?.();
+    } catch {
+      // Ignore unlock errors
+    }
+    if (target.classList.contains("app-fullscreen")) {
+      target.classList.remove("app-fullscreen");
+      this.cb.onFullscreenChange?.(false);
+    }
+    if (document.fullscreenElement) {
+      const exit =
+        document.exitFullscreen?.bind(document) ??
+        (document as Document & { webkitExitFullscreen?: () => Promise<void> })
+          .webkitExitFullscreen?.bind(document);
+      void exit?.();
+    }
   }
 
   async boot(): Promise<void> {
@@ -451,7 +508,7 @@ export class TurboCRunner {
       storedByo = await idbGetBytes(byoBundleKey(TC_VERSION));
     } catch (err) {
       console.warn("[idb] Read error:", err);
-      this.cb.onPersistenceNotice?.("Browser storage unavailable — changes won't be saved.");
+      this.cb.onPersistenceNotice?.("Browser storage unavailable - changes won't be saved.");
     }
 
     if (BYO_TURBO_C) {
@@ -459,7 +516,7 @@ export class TurboCRunner {
         this.cb.onStatus({
           phase: "byo-required",
           message: `Upload your ${ACTIVE_PROFILE.label} .zip archive`,
-          detail: "Stored locally in IndexedDB inside your browser — never sent to any server.",
+          detail: "Stored locally in IndexedDB inside your browser - never sent to any server.",
         });
         return;
       }
@@ -522,7 +579,7 @@ export class TurboCRunner {
       await idbPutBytes(byoBundleKey(TC_VERSION), normalizedBundle);
     } catch (err) {
       console.warn("[idb] Unable to store BYO bundle:", err);
-      this.cb.onPersistenceNotice?.("Browser storage unavailable — uploaded archive won't persist across reloads.");
+      this.cb.onPersistenceNotice?.("Browser storage unavailable - uploaded archive won't persist across reloads.");
     }
 
     if (!window.Dos) {
@@ -533,6 +590,7 @@ export class TurboCRunner {
 
   private async launchBundle(baseBundle: Uint8Array): Promise<void> {
     await this.stopEmulator(true);
+    this.cb.onSessionReset?.();
     // Keep an un-transferred copy because emulators.js detaches ArrayBuffers via Worker postMessage.
     this.baseBundle = baseBundle.slice();
     this.pausedByIdle = false;
@@ -550,7 +608,7 @@ export class TurboCRunner {
       }
     } catch (err) {
       console.warn("[persist] Failed to load C:\\WORK delta:", err);
-      this.cb.onPersistenceNotice?.("Saved workspace could not be loaded — starting clean.");
+      this.cb.onPersistenceNotice?.("Saved workspace could not be loaded - starting clean.");
     }
 
     // Parse optional #share=... payload safely without auto-compiling/running or overwriting.
@@ -724,7 +782,7 @@ export class TurboCRunner {
         const ratio = usage / quota;
         if (ratio >= STORAGE_WARN_RATIO) {
           this.cb.onPersistenceNotice?.(
-            `Browser storage is ${Math.round(ratio * 100)}% full — download your files to avoid save failures.`
+            `Browser storage is ${Math.round(ratio * 100)}% full - download your files to avoid save failures.`
           );
         }
       }
@@ -760,7 +818,7 @@ export class TurboCRunner {
         const msg =
           err instanceof WorkspaceQuotaError
             ? `${err.message} Changes won't be saved.`
-            : "Storage unavailable or quota exceeded — changes won't be saved.";
+            : "Storage unavailable or quota exceeded - changes won't be saved.";
         console.warn("[persist]", err);
         this.cb.onPersistenceNotice?.(msg);
         return false;
@@ -932,6 +990,7 @@ export class TurboCRunner {
     this.isDisposed = true;
     window.removeEventListener("pagehide", this.handleUnloadSave);
     document.removeEventListener("visibilitychange", this.handleVisibilityChange);
+    document.removeEventListener("fullscreenchange", this.handleFullscreenChange);
     window.removeEventListener("blur", this.handleWindowBlur);
     window.removeEventListener("focus", this.handleWindowFocus);
     document.removeEventListener("pointerdown", this.handleFirstGesture, true);

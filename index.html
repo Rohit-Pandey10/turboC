@@ -2,19 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>Turbo C Web — Real Borland Turbo C++ 1.01 in Browser</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Turbo C++ 1.01 in your browser</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%230000aa'/%3E%3Crect x='5' y='3' width='6' height='2' fill='%23ffff55'/%3E%3Crect x='10' y='4' width='2' height='2' fill='%23ffff55'/%3E%3Crect x='4' y='4' width='2' height='8' fill='%23ffff55'/%3E%3Crect x='10' y='10' width='2' height='2' fill='%23ffff55'/%3E%3Crect x='5' y='11' width='6' height='2' fill='%23ffff55'/%3E%3C/svg%3E"
+    />
   </head>
   <body>
-    <div id="app" class="app-shell">
+    <div id="app" class="app-shell" data-status="loading">
       <header class="topbar" aria-label="Workspace controls">
-        <div class="topbar-brand">
-          <span id="status-dot" class="status-dot" aria-hidden="true"></span>
-          <span id="brand-label" class="brand-title">TURBO C++ 1.01</span>
-          <span class="brand-path">C:\WORK</span>
-        </div>
+        <span id="brand-label" class="brand-title">TURBO C++ 1.01</span>
 
-        <div class="topbar-actions">
+        <nav class="topbar-actions" aria-label="Workspace commands">
           <input
             id="upload-source-input"
             type="file"
@@ -23,144 +24,214 @@
             hidden
           />
           <button id="btn-upload" type="button" class="tb-btn" title="Upload .c/.cpp/.h/.txt file into C:\WORK">
-            Upload
+            <span class="hk">U</span>pload
           </button>
-          <button id="btn-download" type="button" class="tb-btn" title="Download file(s) from C:\WORK">
-            Download
+          <button id="btn-download" type="button" class="tb-btn" title="Download files from C:\WORK">
+            <span class="hk">D</span>ownload
           </button>
-          <button id="btn-share" type="button" class="tb-btn" title="Copy a shareable URL for a file in C:\WORK">
-            Share
+          <button id="btn-share" type="button" class="tb-btn" title="Create shareable URL for a file in C:\WORK">
+            <span class="hk">S</span>hare
           </button>
-          <button id="btn-sync" type="button" class="tb-btn" title="Save C:\WORK and reload IDE so newly uploaded files appear in F3 listings">
-            Sync IDE
+          <span class="tb-sep" aria-hidden="true">|</span>
+          <button id="btn-sync" type="button" class="tb-btn" title="Save C:\WORK and reload IDE">
+            S<span class="hk">y</span>nc
           </button>
-          <button id="btn-stop-restart" type="button" class="tb-btn tb-btn-warn" title="Terminate DOSBox worker and reboot the IDE">
-            Stop / Restart
+          <button id="btn-stop-restart" type="button" class="tb-btn" title="Terminate DOSBox worker and reboot IDE">
+            <span class="hk">R</span>estart
           </button>
-          <button id="btn-reset" type="button" class="tb-btn tb-btn-danger" title="Reset C:\WORK to original sample programs">
-            Reset
+          <button id="btn-reset" type="button" class="tb-btn" title="Reset C:\WORK to default samples">
+            R<span class="hk">e</span>set
           </button>
-          <span class="tb-sep" aria-hidden="true"></span>
-          <button id="btn-mute" type="button" class="tb-btn" aria-pressed="false" title="Mute / unmute PC speaker sound">
-            Mute
+          <span class="tb-sep" aria-hidden="true">|</span>
+          <button id="btn-aspect" type="button" class="tb-btn" aria-pressed="false" title="Toggle 4:3 display and full-stage fit">
+            F<span class="hk">i</span>t
           </button>
-          <button id="btn-limits" type="button" class="tb-btn" title="View browser sandbox, storage, and share limits">
-            Limits
+          <button id="btn-fullscreen" type="button" class="tb-btn" aria-pressed="false" title="Toggle fullscreen">
+            <span class="hk">F</span>ullscreen
           </button>
-          <button id="btn-keys" type="button" class="tb-btn" aria-pressed="false" title="Toggle on-screen F-keys and modifier bar">
-            Keys
+          <button id="btn-mute" type="button" class="tb-btn" aria-pressed="false" title="Mute or unmute PC speaker">
+            <span class="hk">M</span>ute
           </button>
-          <button id="btn-aspect" type="button" class="tb-btn" aria-pressed="false" title="Toggle between 4:3 CRT frame and full-width display">
-            Fill
+          <span class="tb-sep" aria-hidden="true">|</span>
+          <button id="btn-limits" type="button" class="tb-btn" title="View workspace folder and limits">
+            <span class="hk">L</span>imits
           </button>
-          <button id="btn-fullscreen" type="button" class="tb-btn tb-btn-primary" title="Enter fullscreen (enables Keyboard Lock for Ctrl+W in Chromium)">
-            Fullscreen
+          <button id="btn-keys" type="button" class="tb-btn" title="Keyboard shortcuts and on-screen key bar">
+            <span class="hk">K</span>eys
           </button>
-        </div>
+        </nav>
       </header>
-
-      <!-- Non-blocking guardrail banners -->
-      <div id="shared-banner" class="notice-banner notice-warn" role="status" hidden>
-        <span id="shared-banner-text">This code came from a shared link. Review it before running.</span>
-        <button id="btn-dismiss-shared" type="button" class="hint-dismiss">Dismiss</button>
-      </div>
-
-      <div id="stuck-banner" class="notice-banner notice-danger" role="alert" hidden>
-        <span>Emulator appears unresponsive (no frame or key response for 20s).</span>
-        <div class="notice-actions">
-          <button id="btn-stuck-restart" type="button" class="tb-btn tb-btn-warn">Restart IDE</button>
-          <button id="btn-dismiss-stuck" type="button" class="hint-dismiss">Dismiss</button>
-        </div>
-      </div>
-
-      <div id="persist-banner" class="notice-banner notice-warn" role="status" hidden>
-        <span id="persist-banner-text"></span>
-        <button id="btn-dismiss-persist" type="button" class="hint-dismiss">Dismiss</button>
-      </div>
 
       <main class="stage-area">
         <div class="crt-slot">
           <div id="crt-frame" class="crt-frame">
-          <div id="dos-stage" class="dos-stage" tabindex="0" aria-label="Turbo C++ DOS emulator display"></div>
+            <div id="dos-stage" class="dos-stage" tabindex="0" aria-label="Turbo C++ DOS emulator display"></div>
 
-          <!-- Subtle paused overlay when tab is inactive >10s -->
-          <div id="paused-overlay" class="stage-overlay paused-overlay" hidden>
-            <div class="paused-card">
-              <p class="paused-title">Paused</p>
-              <p class="paused-sub">Tab inactive for over 10 seconds to save CPU.</p>
-              <button id="btn-resume-pause" type="button" class="tb-btn tb-btn-primary">Resume</button>
+            <!-- Auto-paused notice (DOS window) -->
+            <div id="paused-overlay" class="stage-overlay paused-overlay" hidden>
+              <div class="dos-window dos-dialog-sm" role="dialog" aria-label="Paused">
+                <div class="dos-window-frame">
+                  <div class="dos-titlebar">
+                    <span class="dos-titlebar-spacer" aria-hidden="true"></span>
+                    <span class="dos-titlebar-text">Paused</span>
+                    <span class="dos-titlebar-spacer" aria-hidden="true"></span>
+                  </div>
+                  <div class="dos-window-body">
+                    <p class="dos-copy">Tab inactive for over 10 seconds to save CPU.</p>
+                    <div class="modal-actions">
+                      <button id="btn-resume-pause" type="button" class="dos-btn">Resume</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Text-mode boot loading screen -->
+            <section id="retro-loader" class="stage-overlay retro-loader" aria-live="polite">
+              <div class="boot-screen">
+                <p id="loader-message" class="boot-line">Loading Turbo C++ 1.01...</p>
+                <p
+                  id="loader-bar"
+                  class="boot-bar"
+                  role="progressbar"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  aria-valuenow="10"
+                >[███░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  10%</p>
+                <p id="loader-detail" class="boot-detail">Initializing runtime</p>
+              </div>
+            </section>
+
+            <!-- Bundle error / BYO fallback overlay -->
+            <section id="byo-screen" class="stage-overlay byo-screen" hidden>
+              <div class="dos-window dos-dialog-md">
+                <div class="dos-window-frame">
+                  <div class="dos-titlebar">
+                    <span class="dos-titlebar-spacer" aria-hidden="true"></span>
+                    <h1 id="byo-title" class="dos-titlebar-text">Supply Turbo C++ Archive</h1>
+                    <span class="dos-titlebar-spacer" aria-hidden="true"></span>
+                  </div>
+                  <div class="dos-window-body">
+                    <p id="byo-desc" class="dos-copy"></p>
+
+                    <div id="bundle-retry-row" class="bundle-retry-row" hidden>
+                      <button id="btn-retry-bundle" type="button" class="dos-btn">
+                        Retry Loading Bundle
+                      </button>
+                    </div>
+
+                    <label id="byo-dropzone" class="byo-dropzone" for="byo-zip-input">
+                      <input id="byo-zip-input" type="file" accept=".zip,.jsdos" hidden />
+                      <span class="byo-drop-label">Drop Turbo C++ .zip here, or click to browse</span>
+                      <span class="byo-drop-sub">Expects BIN/TC.EXE, INCLUDE/, LIB/, BGI/</span>
+                    </label>
+
+                    <p id="byo-error" class="dos-error-box" hidden></p>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <!-- Floating DOS-style alert / share banners (never alter outer chrome bars) -->
+        <div id="shared-banner" class="dos-float-wrap" role="status" hidden>
+          <div class="dos-window dos-dialog-md">
+            <div class="dos-window-frame">
+              <div class="dos-titlebar">
+                <button id="btn-close-shared" type="button" class="dos-close-btn" aria-label="Close shared file notice">[<span class="hk">x</span>]</button>
+                <span class="dos-titlebar-text">Shared File</span>
+                <span class="dos-titlebar-spacer" aria-hidden="true"></span>
+              </div>
+              <div class="dos-window-body">
+                <p id="shared-banner-text" class="dos-copy">This code came from a shared link. Review it before running.</p>
+                <div class="modal-actions">
+                  <button id="btn-dismiss-shared" type="button" class="dos-btn">OK</button>
+                </div>
+              </div>
             </div>
           </div>
+        </div>
 
-          <!-- Retro BIOS/Turbo C loading overlay -->
-          <section id="retro-loader" class="stage-overlay retro-loader" aria-live="polite">
-            <div class="retro-box">
-              <div class="retro-title-bar">BORLAND TURBO C++ WEB LOADER</div>
-              <div class="retro-body">
-                <p id="loader-message" class="retro-status">Initializing DOSBox WebAssembly...</p>
-                <p id="loader-detail" class="retro-detail">Preparing emulator runtime</p>
-                <div class="retro-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-                  <div id="loader-progress-fill" class="retro-progress-fill" style="width: 10%"></div>
+        <div id="stuck-banner" class="dos-float-wrap" role="alert" hidden>
+          <div class="dos-window dos-dialog-md">
+            <div class="dos-window-frame">
+              <div class="dos-titlebar dos-titlebar-warn">
+                <button id="btn-dismiss-stuck" type="button" class="dos-close-btn" aria-label="Dismiss unresponsive alert">[<span class="hk">x</span>]</button>
+                <span class="dos-titlebar-text">Emulator Alert</span>
+                <span class="dos-titlebar-spacer" aria-hidden="true"></span>
+              </div>
+              <div class="dos-window-body">
+                <p class="dos-copy">Emulator appears unresponsive (no frame or key response for 20s).</p>
+                <div class="modal-actions">
+                  <button id="btn-stuck-dismiss" type="button" class="dos-btn">Cancel</button>
+                  <button id="btn-stuck-restart" type="button" class="dos-btn">Restart</button>
                 </div>
-                <p class="retro-hint">F9 Compile · Ctrl+F9 Run · Alt+F5 User Screen · Alt+X Exit</p>
               </div>
             </div>
-          </section>
+          </div>
+        </div>
 
-          <!-- Bundle error / BYO fallback overlay -->
-          <section id="byo-screen" class="stage-overlay byo-screen" hidden>
-            <div class="byo-card">
-              <h1 id="byo-title" class="byo-title">Supply Turbo C++ Archive</h1>
-              <p id="byo-desc" class="byo-desc"></p>
-
-              <div id="bundle-retry-row" class="bundle-retry-row" hidden>
-                <button id="btn-retry-bundle" type="button" class="tb-btn tb-btn-primary">
-                  Retry Loading Bundle
-                </button>
+        <div id="persist-banner" class="dos-float-wrap" role="status" hidden>
+          <div class="dos-window dos-dialog-md">
+            <div class="dos-window-frame">
+              <div class="dos-titlebar dos-titlebar-warn">
+                <button id="btn-close-persist" type="button" class="dos-close-btn" aria-label="Close storage notice">[<span class="hk">x</span>]</button>
+                <span class="dos-titlebar-text">Storage Notice</span>
+                <span class="dos-titlebar-spacer" aria-hidden="true"></span>
               </div>
-
-              <label id="byo-dropzone" class="byo-dropzone" for="byo-zip-input">
-                <input id="byo-zip-input" type="file" accept=".zip,.jsdos" hidden />
-                <span class="byo-drop-label">Drop an installed Turbo C++ .zip here, or click to browse</span>
-                <span class="byo-drop-sub">Optional fallback: expects BIN/TC.EXE, INCLUDE/, LIB/, and BGI/</span>
-              </label>
-
-              <p id="byo-error" class="byo-error" hidden></p>
+              <div class="dos-window-body">
+                <p id="persist-banner-text" class="dos-copy"></p>
+                <div class="modal-actions">
+                  <button id="btn-dismiss-persist" type="button" class="dos-btn">OK</button>
+                </div>
+              </div>
             </div>
-          </section>
+          </div>
         </div>
-        </div>
-
-        <div id="shortcut-hint" class="shortcut-hint" hidden>
-          <span>
-            <strong>Shortcuts:</strong> F1–F10, Ctrl+F9 (Run), Alt+F5 (User Screen), Alt+F3 (Close) route to DOSBox.
-            Browser-reserved keys outside Fullscreen (<code>Ctrl+W</code>, <code>Ctrl+T</code>, <code>Ctrl+N</code>, <code>Alt+F4</code>, <code>Cmd+*</code>) cannot be intercepted; use <strong>Fullscreen</strong> or <strong>Keys</strong>.
-          </span>
-          <button id="btn-dismiss-hint" type="button" class="hint-dismiss" aria-label="Dismiss shortcut hint">Got it</button>
-        </div>
-
-        <div id="touch-bar" class="touch-bar" hidden aria-label="On-screen Turbo C keys"></div>
       </main>
 
+      <div id="touch-bar" class="touch-bar" hidden aria-label="On-screen Turbo C keys"></div>
+
       <footer class="app-footer">
-        Borland Turbo C++ 1.01, released free by Borland/Embarcadero as Antique Software. Not affiliated with Embarcadero.
-        <a
-          href="https://web.archive.org/web/20100305223502/http://edn.embarcadero.com/article/21751"
-          target="_blank"
-          rel="noopener noreferrer"
-        >Original download page</a>
+        <div id="footer-tip" class="footer-tip" hidden>
+          Tip: use Fullscreen for Ctrl+W / Esc / Alt shortcuts
+        </div>
+        <div id="footer-main" class="footer-main">
+          <span class="footer-left">
+            Borland Turbo C++ 1.01, free Antique Software release. Not affiliated with Embarcadero.
+            <a
+              href="https://web.archive.org/web/20100305223502/http://edn.embarcadero.com/article/21751"
+              target="_blank"
+              rel="noopener noreferrer"
+            >[Source]</a>
+          </span>
+          <span class="footer-right">Font: Px437 IBM VGA (CC BY-SA 4.0)</span>
+        </div>
       </footer>
 
-      <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-
-      <!-- Modal dialog for Download / Share / Upload Overwrite / Stop / Reset / Limits -->
-      <div id="modal-backdrop" class="modal-backdrop" hidden>
-        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-          <div class="modal-header">
-            <h2 id="modal-title" class="modal-title">Workspace</h2>
-            <button id="modal-close" type="button" class="modal-close" aria-label="Close dialog">&times;</button>
+      <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+        <div class="dos-window-frame">
+          <div class="dos-titlebar">
+            <span class="dos-titlebar-spacer" aria-hidden="true"></span>
+            <span id="toast-title" class="dos-titlebar-text">Notice</span>
+            <span class="dos-titlebar-spacer" aria-hidden="true"></span>
           </div>
-          <div id="modal-body" class="modal-body"></div>
+          <div id="toast-body" class="dos-toast-body"></div>
+        </div>
+      </div>
+
+      <!-- DOS-style modal dialog -->
+      <div id="modal-backdrop" class="modal-backdrop" hidden>
+        <div class="dos-window modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
+          <div class="dos-window-frame modal-frame">
+            <div class="dos-titlebar modal-header">
+              <button id="modal-close" type="button" class="dos-close-btn" aria-label="Close dialog">[<span class="hk">x</span>]</button>
+              <h2 id="modal-title" class="dos-titlebar-text modal-title">Dialog</h2>
+              <span class="dos-titlebar-spacer" aria-hidden="true"></span>
+            </div>
+            <div id="modal-body" class="dos-window-body modal-body"></div>
+          </div>
         </div>
       </div>
     </div>
