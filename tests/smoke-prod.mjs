@@ -1,26 +1,5 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
-
-function loadPlaywright() {
-  const candidates = [
-    "playwright",
-    "/Users/rohitpandey/.npm/_npx/86170c4cd1c5da32/node_modules/playwright",
-  ];
-  for (const id of candidates) {
-    try {
-      if (id.startsWith("/") && !fs.existsSync(id)) continue;
-      return require(id);
-    } catch {
-      // Try next candidate
-    }
-  }
-  throw new Error("Playwright package not found");
-}
-
-const { chromium } = loadPlaywright();
+import { chromium } from "playwright";
 
 const DEFAULT_URL = "https://turboc-three.vercel.app";
 const targetUrl = process.argv[2] || process.env.SMOKE_URL || DEFAULT_URL;
