@@ -2,10 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
-const { chromium } = require("/Users/rohitpandey/.npm/_npx/86170c4cd1c5da32/node_modules/playwright");
+import { chromium } from "playwright";
 
 const REPO_DIR = path.resolve(import.meta.dirname, "..");
 const SCREENSHOT_DIR = path.join(REPO_DIR, "tests", "screenshots");

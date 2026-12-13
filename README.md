@@ -2,6 +2,9 @@
 
 Run the real **Borland Turbo C++ 1.01** DOS IDE directly in your browser using [js-dos v8](https://js-dos.com/) (`wdosbox.wasm`). 100% static site — no backend, no database, and no server-side compiler.
 
+- **Live Demo:** [turboc-three.vercel.app](https://turboc-three.vercel.app)
+- **Stack:** TypeScript, Vite, [js-dos v8](https://js-dos.com/) (`wdosbox.wasm`), [fflate](https://github.com/101arrowz/fflate), IndexedDB, Playwright (E2E)
+
 ## Features
 
 - **Instant Boot into Turbo C++ 1.01:** Ships the prebuilt `public/tc/turbo-cpp-101.jsdos` (`1.84 MB`) bundle containing only `BIN/`, `INCLUDE/`, `LIB/`, `BGI/`, preconfigured `TCCONFIG.TC`/`TURBOC.CFG`, and `C:\WORK\` sample programs (no docs, installers, or extra examples).
