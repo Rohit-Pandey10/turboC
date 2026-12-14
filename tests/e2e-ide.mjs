@@ -552,18 +552,25 @@ try {
     vpW: window.innerWidth,
     vpH: window.innerHeight,
     fsElId: document.fullscreenElement?.id ?? null,
-    btnText: document.getElementById("btn-fullscreen")?.textContent?.trim(),
+    isFsClass: document.getElementById("app")?.classList.contains("app-fullscreen"),
     topbarRect: document.querySelector(".topbar")?.getBoundingClientRect(),
+    footerRect: document.querySelector(".app-footer")?.getBoundingClientRect(),
     canvas: document.querySelector("#dos-stage canvas")?.getBoundingClientRect(),
   }));
-  assert.equal(fsState.fsElId, "app", "Fullscreen should keep app shell (including top bar) active");
-  assert.equal(fsState.btnText, "Exit Fullscreen");
-  assert.ok(fsState.topbarRect && fsState.topbarRect.height > 0);
-  assert.ok(fsState.canvas && fsState.canvas.width > 400 && fsState.canvas.height > 300);
-  await page.click("#btn-fullscreen");
+  assert.equal(fsState.fsElId, "app", "Fullscreen should engage #app element");
+  assert.equal(fsState.isFsClass, true);
+  assert.equal(fsState.topbarRect?.height ?? -1, 0, "Fullscreen should hide topbar chrome");
+  assert.equal(fsState.footerRect?.height ?? -1, 0, "Fullscreen should hide footer chrome");
+  assert.ok(
+    fsState.canvas &&
+      Math.abs(fsState.canvas.width - fsState.vpW) < 2 &&
+      Math.abs(fsState.canvas.height - fsState.vpH) < 2,
+    `Fullscreen canvas should cover entire viewport: ${JSON.stringify(fsState)}`
+  );
+  await page.evaluate(() => document.exitFullscreen());
   await page.waitForTimeout(250);
   assert.equal(await page.locator("#btn-fullscreen").textContent().then((s) => s?.trim()), "Fullscreen");
-  console.log("11. 1:1 mouse alignment, Fit toggle, and Fullscreen topbar layout verified.");
+  console.log("11. 1:1 mouse alignment, Fit toggle, and edge-to-edge Fullscreen verified.");
 
   assert.deepEqual(cspViolations, [], `CSP violations: ${cspViolations}`);
   assert.deepEqual(externalRequests, [], `External requests: ${externalRequests}`);

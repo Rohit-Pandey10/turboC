@@ -64,12 +64,29 @@ html body {
   line-height: 1;
 }
 
+.app-shell:fullscreen,
 .app-shell.app-fullscreen {
   position: fixed;
   inset: 0;
   z-index: 9999;
   width: 100vw;
   height: 100vh;
+  background: var(--vga-black);
+}
+
+.app-shell:fullscreen .topbar,
+.app-shell.app-fullscreen .topbar,
+.app-shell:fullscreen .app-footer,
+.app-shell.app-fullscreen .app-footer,
+.app-shell:fullscreen .touch-bar,
+.app-shell.app-fullscreen .touch-bar {
+  display: none !important;
+}
+
+.app-shell:fullscreen .dos-monitor,
+.app-shell.app-fullscreen .dos-monitor {
+  width: 100% !important;
+  height: 100% !important;
 }
 
 .app-shell button,

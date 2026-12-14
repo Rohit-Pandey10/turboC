@@ -475,9 +475,23 @@ try {
 
   await page.click("#btn-fullscreen");
   await page.waitForTimeout(350);
-  assert.equal(await page.locator("#btn-fullscreen").textContent().then((s) => s?.trim()), "Exit Fullscreen");
+  const fsGeometry = await page.evaluate(() => ({
+    vpW: window.innerWidth,
+    vpH: window.innerHeight,
+    topbarH: document.querySelector(".topbar")?.getBoundingClientRect().height ?? -1,
+    footerH: document.querySelector(".app-footer")?.getBoundingClientRect().height ?? -1,
+    canvas: document.querySelector("#dos-stage canvas")?.getBoundingClientRect(),
+  }));
+  assert.equal(fsGeometry.topbarH, 0, "Fullscreen should hide topbar");
+  assert.equal(fsGeometry.footerH, 0, "Fullscreen should hide footer");
+  assert.ok(
+    fsGeometry.canvas &&
+      Math.abs(fsGeometry.canvas.width - fsGeometry.vpW) < 2 &&
+      Math.abs(fsGeometry.canvas.height - fsGeometry.vpH) < 2,
+    `Fullscreen should cover full screen: ${JSON.stringify(fsGeometry)}`
+  );
   await verifyMenuClickOpensDropdown(page, "1440x900 Fullscreen");
-  await page.click("#btn-fullscreen");
+  await page.evaluate(() => document.exitFullscreen());
   await page.waitForTimeout(300);
 
   await page.setViewportSize({ width: 1100, height: 760 });

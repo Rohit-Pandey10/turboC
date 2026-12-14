@@ -181,8 +181,12 @@ function setEmulatorActionButtonsEnabled(enabled: boolean): void {
 
 setEmulatorActionButtonsEnabled(false);
 
+function isFullscreenActive(): boolean {
+  return document.fullscreenElement !== null || appShell.classList.contains("app-fullscreen");
+}
+
 function updateCrtFrameSize(): void {
-  if (crtFrame.classList.contains("fill-stage")) {
+  if (isFullscreenActive() || crtFrame.classList.contains("fill-stage")) {
     crtFrame.style.width = "";
     crtFrame.style.height = "";
     return;
@@ -338,14 +342,16 @@ const runner = new TurboCRunner(dosStage, {
     keyboardController?.resetSessionState();
   },
   onFullscreenChange: (isFs) => {
+    appShell.classList.toggle("app-fullscreen", isFs);
     btnFullscreen.setAttribute("aria-pressed", String(isFs));
     if (isFs) {
       setCommandLabel(btnFullscreen, "", "E", "xit Fullscreen");
     } else {
       setCommandLabel(btnFullscreen, "", "F", "ullscreen");
-      focusEmulator();
     }
+    updateCrtFrameSize();
     window.requestAnimationFrame(updateCrtFrameSize);
+    focusEmulator();
   },
   onAutoPauseChange: (paused) => {
     pausedOverlay.hidden = !paused;
@@ -581,6 +587,18 @@ for (const btn of topbarButtons) {
 window.addEventListener(
   "keydown",
   (e) => {
+    if (
+      e.key === "Escape" &&
+      e.shiftKey &&
+      document.fullscreenElement === null &&
+      appShell.classList.contains("app-fullscreen")
+    ) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      runner.setFullscreen(false);
+      return;
+    }
+
     if (!modalBackdrop.hidden) {
       if (e.key === "Escape") {
         e.preventDefault();
