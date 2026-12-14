@@ -71,8 +71,8 @@ function renderAsciiProgressBar(percent: number): string {
 const appShell = byId<HTMLDivElement>("app");
 const brandLabel = byId<HTMLSpanElement>("brand-label");
 const stageArea = queryRequired<HTMLElement>(appShell, ".stage-area");
-const crtSlot = queryRequired<HTMLDivElement>(appShell, ".crt-slot");
-const crtFrame = byId<HTMLDivElement>("crt-frame");
+const crtSlot = queryRequired<HTMLDivElement>(appShell, ".dos-monitor-wrap");
+const crtFrame = byId<HTMLDivElement>("dos-monitor");
 const dosStage = byId<HTMLDivElement>("dos-stage");
 
 const pausedOverlay = byId<HTMLDivElement>("paused-overlay");

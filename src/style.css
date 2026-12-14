@@ -173,7 +173,7 @@ html body {
   background: var(--vga-black);
 }
 
-.crt-slot {
+.dos-monitor-wrap {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -184,7 +184,7 @@ html body {
   background: var(--vga-black);
 }
 
-.crt-frame {
+.dos-monitor {
   flex: 0 0 auto;
   position: relative;
   width: 100%;
@@ -193,12 +193,12 @@ html body {
   overflow: hidden;
 }
 
-.crt-frame.fill-stage {
+.dos-monitor.fill-stage {
   width: 100% !important;
   height: 100% !important;
 }
 
-.crt-frame.drag-over {
+.dos-monitor.drag-over {
   outline: 2px solid var(--vga-yellow);
   outline-offset: -2px;
 }

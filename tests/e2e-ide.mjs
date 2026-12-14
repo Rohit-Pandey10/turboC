@@ -162,7 +162,7 @@ try {
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, "01-ide-boot.png") });
 
   const canvasInfo = await page.evaluate(() => {
-    const crt = document.querySelector("#crt-frame");
+    const crt = document.querySelector("#dos-monitor");
     const c = document.querySelector("#dos-stage canvas");
     if (!c || !crt) return null;
     const r = c.getBoundingClientRect();
@@ -540,7 +540,7 @@ try {
   await page.click("#btn-aspect");
   await page.waitForTimeout(250);
   const fillBounds = await page.evaluate(() => ({
-    slotW: document.querySelector(".crt-slot").getBoundingClientRect().width,
+    slotW: document.querySelector(".dos-monitor-wrap").getBoundingClientRect().width,
     canvasW: document.querySelector("#dos-stage canvas").getBoundingClientRect().width,
   }));
   assert.ok(Math.abs(fillBounds.canvasW - fillBounds.slotW) < 2, `Expected full-width Fill stage: ${JSON.stringify(fillBounds)}`);
