@@ -56,6 +56,7 @@ html body {
   display: flex;
   flex-direction: column;
   width: 100%;
+  height: 100vh;
   height: 100dvh;
   background: var(--vga-black);
   font-family: var(--font-vga);
@@ -165,22 +166,18 @@ html body {
 /* Main centered emulator viewport */
 .stage-area {
   position: relative;
-  flex: 1 1 auto;
+  flex: 1 1 0%;
+  width: 100%;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
   padding: 0;
   background: var(--vga-black);
 }
 
 .crt-slot {
-  flex: 1 1 0%;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  container-type: size;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -190,15 +187,15 @@ html body {
 .crt-frame {
   flex: 0 0 auto;
   position: relative;
-  width: min(100cqw, calc(100cqh * 4 / 3));
-  height: min(100cqh, calc(100cqw * 3 / 4));
+  width: 100%;
+  height: 100%;
   background: var(--vga-black);
   overflow: hidden;
 }
 
 .crt-frame.fill-stage {
-  width: 100cqw !important;
-  height: 100cqh !important;
+  width: 100% !important;
+  height: 100% !important;
 }
 
 .crt-frame.drag-over {

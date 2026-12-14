@@ -162,8 +162,30 @@ async function runBlockedStorageCheck(browser, url) {
   return { status, visibleError };
 }
 
+async function launchBrowser() {
+  try {
+    return await chromium.launch({ headless: true });
+  } catch (err) {
+    for (const opts of [
+      { channel: "chrome", headless: true },
+      {
+        executablePath: "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+        headless: true,
+        args: ["--no-sandbox"],
+      },
+    ]) {
+      try {
+        return await chromium.launch(opts);
+      } catch {
+        // Try next installed Chromium browser
+      }
+    }
+    throw err;
+  }
+}
+
 async function main() {
-  const browser = await chromium.launch({ headless: true });
+  const browser = await launchBrowser();
   try {
     console.log(`[smoke] Target URL: ${targetUrl}`);
     const normal = await runNormalCheck(browser, targetUrl);

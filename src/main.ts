@@ -70,6 +70,7 @@ function renderAsciiProgressBar(percent: number): string {
 
 const appShell = byId<HTMLDivElement>("app");
 const brandLabel = byId<HTMLSpanElement>("brand-label");
+const stageArea = queryRequired<HTMLElement>(appShell, ".stage-area");
 const crtSlot = queryRequired<HTMLDivElement>(appShell, ".crt-slot");
 const crtFrame = byId<HTMLDivElement>("crt-frame");
 const dosStage = byId<HTMLDivElement>("dos-stage");
@@ -186,25 +187,84 @@ function updateCrtFrameSize(): void {
     crtFrame.style.height = "";
     return;
   }
-  const rect = crtSlot.getBoundingClientRect();
-  if (rect.width < 4 || rect.height < 3) {
+  const rect = stageArea.getBoundingClientRect();
+  let availW = rect.width;
+  let availH = rect.height;
+  if (availW < 4 || availH < 3) {
+    const slotRect = crtSlot.getBoundingClientRect();
+    availW = slotRect.width;
+    availH = slotRect.height;
+  }
+  if (availW < 4 || availH < 3) {
     crtFrame.style.width = "";
     crtFrame.style.height = "";
     return;
   }
-  const unit = Math.floor(Math.min(rect.width / 4, rect.height / 3));
+  const unit = Math.floor(Math.min(availW / 4, availH / 3));
   if (unit > 0) {
     crtFrame.style.width = `${unit * 4}px`;
     crtFrame.style.height = `${unit * 3}px`;
+  } else {
+    crtFrame.style.width = "";
+    crtFrame.style.height = "";
   }
 }
 
 const crtResizeObserver = new ResizeObserver(() => updateCrtFrameSize());
+crtResizeObserver.observe(stageArea);
 crtResizeObserver.observe(crtSlot);
 window.addEventListener("resize", updateCrtFrameSize);
+void document.fonts?.ready.then(() => updateCrtFrameSize());
 updateCrtFrameSize();
 
+let layoutVerifyTimer: number | null = null;
+function scheduleCrtVisibilityCheck(): void {
+  if (layoutVerifyTimer !== null) {
+    window.clearTimeout(layoutVerifyTimer);
+  }
+  layoutVerifyTimer = window.setTimeout(() => {
+    layoutVerifyTimer = null;
+    if (appShell.dataset.status !== "running") return;
+    updateCrtFrameSize();
+    const frameRect = crtFrame.getBoundingClientRect();
+    const canvas = dosStage.querySelector("canvas");
+    const canvasRect = canvas?.getBoundingClientRect();
+    const frameDisplay = window.getComputedStyle(crtFrame).display;
+    const slotDisplay = window.getComputedStyle(crtSlot).display;
+    if (frameRect.width < 10 || frameRect.height < 10) {
+      // Fall back to natural full stage sizing if explicit pixel calculation stayed collapsed.
+      crtFrame.style.width = "100%";
+      crtFrame.style.height = "100%";
+    }
+    const afterRect = crtFrame.getBoundingClientRect();
+    const afterCanvasRect = canvas?.getBoundingClientRect();
+    if (
+      afterRect.width < 10 ||
+      afterRect.height < 10 ||
+      !canvas ||
+      !afterCanvasRect ||
+      afterCanvasRect.width < 10 ||
+      afterCanvasRect.height < 10
+    ) {
+      appShell.dataset.status = "error";
+      bootErrorScreen.hidden = false;
+      setEmulatorActionButtonsEnabled(false);
+      bootErrorMessage.textContent = "Emulator viewport collapsed to 0x0.";
+      bootErrorDetail.textContent =
+        `slot(${slotDisplay}) frame(${frameDisplay}): ${Math.round(afterRect.width)}x${Math.round(afterRect.height)}, ` +
+        `canvas: ${afterCanvasRect ? `${Math.round(afterCanvasRect.width)}x${Math.round(afterCanvasRect.height)}` : "missing"} ` +
+        `(initial ${Math.round(frameRect.width)}x${Math.round(frameRect.height)} / ` +
+        `${canvasRect ? `${Math.round(canvasRect.width)}x${Math.round(canvasRect.height)}` : "none"}).`;
+      btnRetryBoot.focus({ preventScroll: true });
+    }
+  }, 600);
+}
+
 function handleStatus(status: RunnerStatus): void {
+  if (status.phase !== "running" && layoutVerifyTimer !== null) {
+    window.clearTimeout(layoutVerifyTimer);
+    layoutVerifyTimer = null;
+  }
   if (status.phase === "loading") {
     appShell.dataset.status = "loading";
     retroLoader.hidden = false;
@@ -251,6 +311,8 @@ function handleStatus(status: RunnerStatus): void {
     byoScreen.hidden = true;
     setEmulatorActionButtonsEnabled(true);
     updateCrtFrameSize();
+    window.requestAnimationFrame(updateCrtFrameSize);
+    scheduleCrtVisibilityCheck();
     focusEmulator();
     return;
   }
