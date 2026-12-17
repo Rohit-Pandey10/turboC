@@ -15,7 +15,7 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      - run: npm ci
+      - run: npm install -g npm@11 && npm ci
       - run: npm run build
       - run: npm test
 
